@@ -14,7 +14,13 @@ import { LocalDbService } from '../../services/local-db.service';
     <div class="page-container">
       <div class="page-header">
         <div>
-          <h1>Candidate Readiness Dashboard</h1>
+          <div class="font-hand" style="font-size:18px; color:var(--brown);">Welcome back, {{ db.currentUser().name }} — ready to study?</div>
+          <h1 style="display:inline-block; position:relative;">
+            Candidate Readiness Dashboard
+            <svg style="display:block; width:100%; height:10px; margin-top:-2px; color:var(--orange);" viewBox="0 0 260 12" fill="none" preserveAspectRatio="none">
+              <path d="M2 8.5C65 3.5 190 3 258 7.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+          </h1>
           <p class="subtitle">
             Composite Readiness = 20% Flashcards + 35% Timed Quiz + 45% Pressure Room · Persisted in localStorage
           </p>
@@ -81,7 +87,7 @@ import { LocalDbService } from '../../services/local-db.service';
 
           <div style="display:flex; flex-wrap:wrap; align-items:center; gap:24px;">
             <svg viewBox="0 0 300 250" style="width:280px; height:225px; flex-shrink:0;">
-              <g fill="none" stroke="#e2e8f0" stroke-width="1">
+              <g fill="none" stroke="rgba(128, 107, 88, 0.35)" stroke-width="1">
                 <polygon points="150,25 245,94 209,206 91,206 55,94" />
                 <polygon points="150,58 213,104 189,179 111,179 87,104" />
                 <polygon points="150,92 182,115 170,152 130,152 118,115" />
@@ -93,11 +99,11 @@ import { LocalDbService } from '../../services/local-db.service';
               </g>
               <polygon
                 [attr.points]="radarPoints()"
-                fill="rgba(37, 99, 235, 0.22)"
-                stroke="#2563eb"
-                stroke-width="2.5"
+                fill="rgba(232, 164, 119, 0.35)"
+                stroke="#343434"
+                stroke-width="2.2"
               />
-              <g font-size="11" fill="#0f172a" font-weight="500" text-anchor="middle">
+              <g font-size="11" fill="#343434" font-weight="600" text-anchor="middle">
                 <text x="150" y="15">JS Core ({{ topicScore('JS Core') }}%)</text>
                 <text x="262" y="92">Frontend ({{ topicScore('Frontend') }}%)</text>
                 <text x="224" y="226">Backend ({{ topicScore('Backend') }}%)</text>
