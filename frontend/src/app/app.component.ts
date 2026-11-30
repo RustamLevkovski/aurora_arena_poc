@@ -20,8 +20,8 @@ import { XrayService } from './services/xray.service';
     MatSidenavModule,
   ],
   template: `
-    <mat-sidenav-container class="notebook-shell-container">
-      <!-- X-Ray / Architect Mode Slide-Over Drawer -->
+    <mat-sidenav-container class="flat-shell">
+      <!-- Solid 2015 X-Ray / Architect Mode Drawer -->
       <mat-sidenav
         position="end"
         mode="over"
@@ -29,18 +29,14 @@ import { XrayService } from './services/xray.service';
         (closedStart)="xray.isOpen.set(false)"
         class="xray-sidenav"
       >
-        <div class="xray-header">
+        <div class="flat-panel-head">
           <div style="display:flex; align-items:center; gap:8px;">
             <span class="status-dot active"></span>
-            <strong style="font-size:14px;">X-Ray / Architect Mode</strong>
+            <span>X-Ray / Architect Mode</span>
           </div>
           <div style="display:flex; align-items:center; gap:6px;">
-            <button mat-stroked-button (click)="xray.flushCache()" style="height:30px; font-size:12px;">
-              Flush Cache
-            </button>
-            <button mat-icon-button (click)="xray.toggle()">
-              <mat-icon>close</mat-icon>
-            </button>
+            <button (click)="xray.flushCache()" class="btn-mini-violet">Flush Cache</button>
+            <button (click)="xray.toggle()" class="btn-close-x">✕</button>
           </div>
         </div>
 
@@ -52,358 +48,262 @@ import { XrayService } from './services/xray.service';
           <div style="display:flex; flex-direction:column; gap:10px;">
             @for (ev of xray.events(); track ev.id + ev.timestamp) {
               <div class="xray-event-card" [class.alert-card]="ev.severity === 'alert'">
-                <div class="mono" style="display:flex; justify-content:space-between; font-weight:600; gap:8px; font-size:12px;">
+                <div class="mono" style="display:flex; justify-content:space-between; font-weight:700; gap:8px; font-size:12px;">
                   <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
                     {{ ev.method }} {{ ev.path }}
                   </span>
                   <span
                     style="white-space:nowrap;"
-                    [style.color]="ev.severity === 'alert' ? 'var(--error)' : ev.severity === 'warning' ? 'var(--warning)' : 'var(--success)'"
+                    [style.color]="ev.severity === 'alert' ? 'var(--red)' : ev.severity === 'warning' ? 'var(--amber)' : 'var(--emerald)'"
                   >
                     {{ ev.badge }}
                   </span>
                 </div>
                 @if (ev.details) {
-                  <div style="color:var(--brown); margin-top:4px; font-size:12px;">{{ ev.details }}</div>
+                  <div style="color:var(--muted); margin-top:4px; font-size:12px;">{{ ev.details }}</div>
                 }
-                <div class="mono" style="color:var(--muted); margin-top:5px; display:flex; justify-content:space-between; font-size:11px;">
+                <div class="mono" style="color:#6B82A3; margin-top:5px; display:flex; justify-content:space-between; font-size:11px;">
                   <span>{{ ev.timestamp }} · {{ ev.status }}</span>
                   <span>id: {{ ev.id }}</span>
                 </div>
               </div>
             } @empty {
-              <div class="sticky-note" style="padding:14px; font-size:12.5px;">
-                Evaluate an answer in <strong>Practice Mode</strong> or submit a <strong>Timed Quiz</strong> to watch live telemetry events here.
+              <div class="alert-2015" style="padding:12px; font-size:12px;">
+                Evaluate an answer in <strong>Pressure Room</strong> or submit a <strong>Timed Quiz</strong> to inspect live telemetry events.
               </div>
             }
           </div>
         </div>
       </mat-sidenav>
 
-      <mat-sidenav-content class="bg-graph-paper">
-        <div class="notebook-layout">
-          <!-- Left Notebook Index Sidebar -->
-          <aside class="notebook-sidebar">
-            <div>
+      <mat-sidenav-content class="flat-content">
+        <!-- Classic 2015 Solid 52px Top Navbar (3px Bottom Active Tab) -->
+        <header class="flat-topbar">
+          <div class="topbar-inner">
+            <div class="topbar-left">
               <a routerLink="/dashboard" class="brand-block">
-                <div class="brand-emblem">
-                  <svg viewBox="0 0 36 36" width="22" height="22" fill="none">
-                    <path d="M18 5L29 29H23.6L18 16.4L12.4 29H7L18 5Z" fill="#FFFDF7"/>
-                    <path d="M11 23C14 20.8 22 20.8 25 23" stroke="#E8A477" stroke-width="2.4" stroke-linecap="round"/>
-                  </svg>
-                </div>
-                <div>
-                  <div class="brand-title">Aurora Arena</div>
-                  <div class="font-hand brand-sub">Study Notebook · Angular</div>
-                </div>
+                <span class="brand-square">A</span>
+                <span class="brand-word">AURORA <span style="color:var(--cyan);">ARENA</span></span>
               </a>
 
-              <nav class="sidebar-nav">
-                <a routerLink="/dashboard" routerLinkActive="active" class="sidebar-tab">
-                  <span>Dashboard</span>
-                  <span class="font-hand tab-meta">Home</span>
-                </a>
-                <a routerLink="/roadmap" routerLinkActive="active" class="sidebar-tab">
-                  <span>Learning Roadmap</span>
-                  <span class="mono tab-meta">11</span>
-                </a>
-                <a routerLink="/questions" routerLinkActive="active" class="sidebar-tab">
-                  <span>Interview Questions</span>
-                  <span class="mono tab-meta">{{ db.questions().length }}</span>
-                </a>
-                <a routerLink="/pressure-room" routerLinkActive="active" class="sidebar-tab">
-                  <span>Practice Mode</span>
-                  <span class="ai-chip">AI</span>
-                </a>
-                <a routerLink="/quiz" routerLinkActive="active" class="sidebar-tab">
-                  <span>Timed Quiz</span>
-                  <span class="font-hand tab-meta">Test</span>
-                </a>
-                <a routerLink="/analytics" routerLinkActive="active" class="sidebar-tab">
-                  <span>Progress &amp; Analytics</span>
-                  <span class="mono tab-meta">{{ db.readinessScore() }}%</span>
-                </a>
-                <a routerLink="/notes" routerLinkActive="active" class="sidebar-tab">
-                  <span>Personal Notes</span>
-                  <span class="font-hand tab-meta">✎</span>
-                </a>
-                <div class="sidebar-divider"></div>
-                <a routerLink="/auth" routerLinkActive="active" class="sidebar-tab">
-                  <span>Profile &amp; Auth</span>
-                  <span class="mono tab-meta">{{ db.currentUser().role }}</span>
-                </a>
+              <nav class="flat-nav">
+                <a routerLink="/dashboard" routerLinkActive="active" class="top-tab">Dashboard</a>
+                <a routerLink="/roadmap" routerLinkActive="active" class="top-tab">Roadmap</a>
+                <a routerLink="/questions" routerLinkActive="active" class="top-tab">Questions</a>
+                <a routerLink="/quiz" routerLinkActive="active" class="top-tab">Timed Quiz</a>
+                <a routerLink="/pressure-room" routerLinkActive="active" class="top-tab">Pressure Room</a>
+                <a routerLink="/analytics" routerLinkActive="active" class="top-tab">Analytics</a>
+                <a routerLink="/notes" routerLinkActive="active" class="top-tab">Notes</a>
+                <a routerLink="/auth" routerLinkActive="active" class="top-tab">Auth</a>
               </nav>
             </div>
 
-            <div class="sidebar-sticky">
-              <div class="sticky-note" style="padding:14px; transform:rotate(-1deg);">
-                <div class="font-hand" style="font-size:16px; font-weight:700;">★ 9-Day Study Streak!</div>
-                <div style="font-size:12px; color:#5C4E41; margin-top:4px; line-height:1.4;">
-                  Readiness is <strong>{{ db.readinessScore() }}%</strong>. Complete 1 Practice Mode round to boost weak areas.
-                </div>
-              </div>
+            <div class="topbar-right">
+              <button (click)="xray.toggle()" class="xray-btn" [class.open]="xray.isOpen()">
+                <span class="status-dot" [class.active]="xray.isOpen() || xray.events().length > 0"></span>
+                <span>X-Ray</span>
+                @if (xray.events().length > 0) {
+                  <span class="xray-count">{{ xray.events().length }}</span>
+                }
+              </button>
+              <a routerLink="/auth" class="avatar-square" [title]="db.currentUser().email + ' (' + db.currentUser().role + ')'">
+                {{ initials() }}
+              </a>
             </div>
-          </aside>
-
-          <!-- Main Desk Area -->
-          <div class="notebook-main">
-            <header class="notebook-topbar">
-              <div class="topbar-left">
-                <span class="font-hand" style="font-size:19px; color:var(--brown);">
-                  Aurora Arena · Technical Interview Study Notebook
-                </span>
-              </div>
-              <div class="topbar-right">
-                <span class="readiness-pill">
-                  <span class="status-dot active"></span>
-                  Readiness: {{ db.readinessScore() }}%
-                </span>
-                <button (click)="xray.toggle()" class="xray-toggle-btn" [class.open]="xray.isOpen()">
-                  <span class="status-dot" [class.active]="xray.isOpen() || xray.events().length > 0"></span>
-                  <span>X-Ray</span>
-                  @if (xray.events().length > 0) {
-                    <span class="xray-count">{{ xray.events().length }}</span>
-                  }
-                </button>
-                <a routerLink="/auth" class="avatar-chip" [title]="db.currentUser().email + ' (' + db.currentUser().role + ')'">
-                  {{ initials() }}
-                </a>
-              </div>
-            </header>
-
-            <main class="notebook-content">
-              <router-outlet></router-outlet>
-            </main>
           </div>
-        </div>
+        </header>
+
+        <main>
+          <router-outlet></router-outlet>
+        </main>
       </mat-sidenav-content>
     </mat-sidenav-container>
   `,
   styles: [`
-    .notebook-shell-container {
+    .flat-shell {
       min-height: 100vh;
-      background: var(--cream);
+      background: var(--bg-page);
     }
-    .notebook-layout {
-      display: flex;
+    .flat-content {
+      background: var(--bg-page);
       min-height: 100vh;
     }
-    .notebook-sidebar {
-      width: 252px;
-      flex-shrink: 0;
-      background: #EFE9D8;
-      border-right: 1.5px solid rgba(128, 107, 88, 0.32);
-      padding: 20px 16px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 24px;
-    }
-    .brand-block {
-      display: flex;
-      align-items: center;
-      gap: 11px;
-      text-decoration: none;
-      color: var(--charcoal);
-      padding-bottom: 16px;
-      margin-bottom: 16px;
-      border-bottom: 1.5px dashed rgba(128, 107, 88, 0.35);
-    }
-    .brand-emblem {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      background: var(--charcoal);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-    .brand-title {
-      font-weight: 800;
-      font-size: 15.5px;
-      line-height: 1.15;
-    }
-    .brand-sub {
-      font-size: 14px;
-      color: var(--brown);
-      line-height: 1.1;
-    }
-    .sidebar-nav {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .sidebar-tab {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 9px 12px;
-      border-radius: 9px;
-      font-size: 13.5px;
-      font-weight: 500;
-      color: #5C4E41;
-      text-decoration: none;
-      border: 1.5px solid transparent;
-      transition: all 140ms ease;
-    }
-    .sidebar-tab:hover {
-      background: rgba(255, 253, 247, 0.65);
-      color: var(--charcoal);
-    }
-    .sidebar-tab.active {
-      background: var(--paper);
-      color: var(--charcoal);
-      font-weight: 700;
-      border-color: rgba(128, 107, 88, 0.42);
-      border-left: 5px solid var(--orange);
-      box-shadow: 2px 2px 0 rgba(128, 107, 88, 0.12);
-    }
-    .tab-meta {
-      font-size: 12px;
-      color: var(--brown);
-    }
-    .ai-chip {
-      padding: 1px 6px;
-      border-radius: 5px;
-      background: rgba(232, 164, 119, 0.42);
-      font-size: 10.5px;
-      font-weight: 700;
-      color: var(--charcoal);
-    }
-    .sidebar-divider {
-      margin: 10px 0;
-      border-top: 1px dashed rgba(128, 107, 88, 0.3);
-    }
-    .notebook-main {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-    }
-    .notebook-topbar {
+    .flat-topbar {
       position: sticky;
       top: 0;
-      z-index: 20;
-      height: 58px;
-      padding: 0 24px;
-      background: rgba(255, 253, 247, 0.92);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid rgba(128, 107, 88, 0.25);
+      z-index: 30;
+      background: var(--bg-nav);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 0 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
     }
-    .topbar-right {
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      overflow-x: auto;
+    }
+    .brand-block {
       display: flex;
       align-items: center;
       gap: 10px;
+      text-decoration: none;
+      padding-right: 18px;
+      margin-right: 6px;
+      border-right: 1px solid var(--border);
+      height: 52px;
+      flex-shrink: 0;
     }
-    .readiness-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      background: rgba(168, 181, 160, 0.32);
-      border: 1px solid rgba(128, 107, 88, 0.3);
-      font-size: 12px;
-      font-weight: 600;
-    }
-    .xray-toggle-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      border-radius: 8px;
-      border: 1.5px solid rgba(128, 107, 88, 0.45);
-      background: var(--paper);
-      color: var(--charcoal);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .xray-toggle-btn:hover, .xray-toggle-btn.open {
-      background: var(--yellow);
-      border-color: var(--charcoal);
-    }
-    .xray-count {
-      background: var(--charcoal);
-      color: var(--paper);
-      font-size: 10.5px;
-      padding: 1px 6px;
-      border-radius: 999px;
-    }
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--brown);
-      display: inline-block;
-    }
-    .status-dot.active {
-      background: #4F6B46;
-    }
-    .avatar-chip {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      background: var(--blue);
-      color: var(--charcoal);
-      border: 1.5px solid var(--brown);
+    .brand-square {
+      width: 28px;
+      height: 28px;
+      border-radius: 3px;
+      background: var(--cyan);
+      color: #06101B;
+      font-weight: 800;
+      font-size: 14px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 12px;
-      font-weight: 700;
-      text-decoration: none;
     }
-    .notebook-content {
-      flex: 1;
+    .brand-word {
+      font-weight: 800;
+      font-size: 13.5px;
+      letter-spacing: 0.06em;
+      color: #FFFFFF;
     }
-    .xray-sidenav {
-      width: 390px;
-      max-width: 92vw;
-      background: var(--paper);
-      border-left: 1.5px solid rgba(128, 107, 88, 0.35);
-    }
-    .xray-header {
-      padding: 14px 16px;
-      border-bottom: 1px dashed rgba(128, 107, 88, 0.35);
+    .flat-nav {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+    }
+    .top-tab {
+      height: 52px;
+      padding: 0 13px;
+      display: inline-flex;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      text-decoration: none;
+      border-bottom: 3px solid transparent;
+      white-space: nowrap;
+      box-sizing: border-box;
+    }
+    .top-tab:hover {
+      color: #FFFFFF;
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .top-tab.active {
+      color: #FFFFFF;
+      border-bottom-color: var(--cyan);
+      background: #101A2C;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .xray-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 3px;
+      border: none;
+      border-bottom: 3px solid #152136;
+      background: #22314D;
+      color: #EDF2F7;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+    }
+    .xray-btn:hover, .xray-btn.open {
+      background: var(--cyan);
+      color: #06101B;
+      border-bottom-color: var(--cyan-dark);
+    }
+    .xray-count {
+      background: #06101B;
+      color: var(--cyan);
+      padding: 1px 5px;
+      border-radius: 2px;
+      font-size: 10px;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      display: inline-block;
+    }
+    .status-dot.active {
+      background: var(--emerald);
+    }
+    .avatar-square {
+      width: 32px;
+      height: 32px;
+      border-radius: 3px;
+      background: var(--violet);
+      border-bottom: 3px solid var(--violet-dark);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11.5px;
+      font-weight: 800;
+      text-decoration: none;
+    }
+    .xray-sidenav {
+      width: 380px;
+      max-width: 92vw;
+      background: var(--bg-inset);
+      border-left: 4px solid var(--cyan);
     }
     .xray-body {
       padding: 16px;
     }
     .xray-event-card {
-      padding: 11px 13px;
-      border-radius: 10px;
-      border: 1px solid rgba(128, 107, 88, 0.32);
-      background: var(--cream);
+      padding: 10px 12px;
+      border-radius: 2px;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--emerald);
+      background: var(--bg-panel);
     }
     .xray-event-card.alert-card {
-      border-color: var(--error);
-      background: var(--error-soft);
+      border-left-color: var(--red);
+      background: #23131A;
     }
-    @media (max-width: 960px) {
-      .notebook-layout {
-        flex-direction: column;
-      }
-      .notebook-sidebar {
-        width: auto;
-        border-right: none;
-        border-bottom: 1.5px solid rgba(128, 107, 88, 0.32);
-      }
-      .sidebar-nav {
-        flex-direction: row;
-        flex-wrap: wrap;
-      }
-      .sidebar-sticky, .sidebar-divider {
-        display: none;
-      }
+    .btn-mini-violet {
+      background: var(--violet);
+      color: #FFFFFF;
+      border: none;
+      border-bottom: 2px solid var(--violet-dark);
+      border-radius: 2px;
+      padding: 4px 8px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    .btn-close-x {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
     }
   `],
 })

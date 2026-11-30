@@ -1,38 +1,58 @@
 :root {
-  /* Cozy Academic Notebook Palette */
-  --cream: #F7F3E8;
-  --paper: #FFFDF7;
-  --yellow: #F5E6A8;
-  --orange: #E8A477;
-  --sage: #A8B5A0;
-  --blue: #A8BBCB;
-  --brown: #806B58;
-  --charcoal: #343434;
+  /* 2015 Flat 2.0 Aurora Palette (Solid Opaque Tokens) */
+  --bg-page: #0B1220;
+  --bg-nav: #070C16;
+  --bg-panel: #131D31;
+  --bg-panel-head: #19263F;
+  --bg-inset: #0E1626;
+  --border: #253552;
+  --text: #EDF2F7;
+  --muted: #8FA3BF;
+
+  --cyan: #00B4D8;
+  --cyan-dark: #0086A3;
+  --violet: #6C5CE7;
+  --violet-dark: #5243C2;
+  --emerald: #00B894;
+  --emerald-dark: #008C70;
+  --amber: #F39C12;
+  --amber-dark: #C87F0A;
+  --red: #E74C3C;
+  --red-dark: #BF3628;
 
   /* Mapped Semantic Tokens for All Existing Pages */
-  --bg: var(--cream);
-  --surface: var(--paper);
-  --surface-subtle: #F2ECE0;
-  --border: rgba(128, 107, 88, 0.34);
-  --text: var(--charcoal);
-  --muted: var(--brown);
-  --primary: #343434;
-  --primary-soft: rgba(232, 164, 119, 0.28);
-  --primary-soft-hover: rgba(232, 164, 119, 0.44);
-  --success: #4F6B46;
-  --success-soft: rgba(168, 181, 160, 0.36);
-  --warning: #9C5A2C;
-  --warning-soft: rgba(245, 230, 168, 0.72);
-  --error: #A63D33;
-  --error-soft: rgba(232, 164, 119, 0.32);
+  --bg: var(--bg-page);
+  --surface: var(--bg-panel);
+  --surface-subtle: var(--bg-inset);
+  --primary: var(--cyan);
+  --primary-soft: rgba(0, 180, 216, 0.16);
+  --primary-soft-hover: rgba(0, 180, 216, 0.26);
+  --success: var(--emerald);
+  --success-soft: rgba(0, 184, 148, 0.16);
+  --warning: var(--amber);
+  --warning-soft: rgba(243, 156, 18, 0.18);
+  --error: var(--red);
+  --error-soft: rgba(231, 76, 60, 0.18);
+
+  /* Legacy alias safety */
+  --cream: var(--bg-page);
+  --paper: var(--bg-panel);
+  --yellow: #232B3E;
+  --orange: var(--cyan);
+  --sage: var(--emerald);
+  --blue: var(--violet);
+  --brown: var(--muted);
+  --charcoal: var(--text);
 }
 
 html, body {
   height: 100%;
   margin: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background-color: var(--cream);
-  color: var(--charcoal);
+  font-family: 'Open Sans', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.5;
+  background-color: var(--bg-page);
+  color: var(--text);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -41,250 +61,259 @@ html, body {
 }
 
 .font-hand {
-  font-family: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
-  letter-spacing: 0.015em;
+  font-family: 'Open Sans', sans-serif;
+  text-transform: uppercase;
+  font-size: 11px !important;
+  font-weight: 700;
+  letter-spacing: 0.06em;
 }
 
-/* Subtle Squared Graph Paper Canvas */
-.bg-graph-paper {
-  background-color: var(--cream);
-  background-image:
-    linear-gradient(to right, rgba(128, 107, 88, 0.085) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(128, 107, 88, 0.085) 1px, transparent 1px);
-  background-size: 24px 24px;
-}
-
-/* Horizontal Ruled Notebook Paper */
+.bg-graph-paper,
 .bg-ruled-paper {
-  background-color: var(--paper);
-  background-image: linear-gradient(to bottom, transparent 27px, rgba(168, 187, 203, 0.28) 28px);
-  background-size: 100% 28px;
+  background-color: var(--bg-page);
+  background-image: none;
 }
 
 .page-container {
-  max-width: 1160px;
+  max-width: 1220px;
   margin: 0 auto;
-  padding: 28px 24px 64px;
+  padding: 24px 20px 56px;
 }
 
 .page-header {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: flex-end;
-  gap: 14px;
-  margin-bottom: 24px;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
 }
 
 .page-header h1 {
   margin: 0;
-  font-size: 26px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  color: var(--charcoal);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #FFFFFF;
 }
 
 .subtitle {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: var(--brown);
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
 }
 
-/* Physical Paper Sheet Cards (also styles all existing m3-card elements) */
+/* Classic 2015 Solid Flat Panels */
 .m3-card,
 .m3-card-elevated,
-.paper-card {
-  background: var(--paper) !important;
-  border: 1.5px solid rgba(128, 107, 88, 0.34) !important;
-  border-radius: 10px 12px 11px 13px !important;
-  box-shadow: 0 3px 10px rgba(128, 107, 88, 0.08), 2px 3px 0 rgba(128, 107, 88, 0.11) !important;
-  color: var(--charcoal);
+.paper-card,
+.flat-panel {
+  background: var(--bg-panel) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 3px !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.28) !important;
+  color: var(--text) !important;
 }
 
-/* Pinned Sticky Note */
-.sticky-note {
-  background: var(--yellow);
-  border: 1.2px solid rgba(128, 107, 88, 0.38);
-  border-radius: 3px 3px 16px 3px;
-  box-shadow: 2px 4px 10px rgba(128, 107, 88, 0.14);
-  color: var(--charcoal);
-}
-
-/* Chalkboard Code Block */
-.chalk-code {
-  background: #2B302E;
-  color: #F4F1EA;
-  border: 1.5px solid var(--brown);
-  border-radius: 8px;
-  padding: 14px 16px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
-  line-height: 1.65;
-  overflow-x: auto;
-  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.22);
-}
-
-/* Hand-Drawn Progress Track */
-.sketch-track {
-  background: #EFE9D9;
-  border: 1.5px solid rgba(128, 107, 88, 0.55);
-  border-radius: 999px;
-  overflow: hidden;
-  height: 10px;
-}
-
-.marker-highlight {
-  background: linear-gradient(104deg, rgba(245, 230, 168, 0) 0.9%, rgba(245, 230, 168, 0.92) 2.4%, rgba(245, 230, 168, 0.65) 95%, rgba(245, 230, 168, 0) 98%);
-  padding: 0 4px;
-}
-
-/* Notebook Badges / Pills */
-.m3-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 11px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.3;
-  border: 1px solid rgba(128, 107, 88, 0.3);
-}
-
-.m3-pill-primary {
-  background: rgba(168, 187, 203, 0.45);
-  color: var(--charcoal);
-}
-
-.m3-pill-success {
-  background: rgba(168, 181, 160, 0.45);
-  color: var(--charcoal);
-}
-
-.m3-pill-warning {
-  background: rgba(245, 230, 168, 0.85);
-  color: var(--charcoal);
-}
-
-.m3-pill-error {
-  background: rgba(232, 164, 119, 0.45);
-  color: var(--charcoal);
-}
-
-.m3-pill-neutral {
-  background: var(--surface-subtle);
-  color: var(--charcoal);
-}
-
-/* Notebook Buttons Override for Angular Material */
-button.mat-mdc-unelevated-button,
-a.mat-mdc-unelevated-button {
-  background-color: var(--charcoal) !important;
-  color: var(--paper) !important;
-  border: 1.5px solid var(--charcoal) !important;
-  border-radius: 8px 10px 9px 11px !important;
-  box-shadow: 2px 2px 0 var(--brown) !important;
-  font-weight: 600 !important;
-  letter-spacing: 0 !important;
-}
-
-button.mat-mdc-outlined-button,
-a.mat-mdc-outlined-button {
-  background-color: var(--paper) !important;
-  color: var(--charcoal) !important;
-  border: 1.5px solid rgba(128, 107, 88, 0.55) !important;
-  border-radius: 8px 10px 9px 11px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0 !important;
-}
-
-button.mat-mdc-outlined-button:hover,
-a.mat-mdc-outlined-button:hover {
-  background-color: var(--yellow) !important;
-}
-
-.btn-ink {
-  background: var(--charcoal);
-  color: var(--paper);
-  border: 1.5px solid var(--charcoal);
-  border-radius: 8px 10px 9px 11px;
-  box-shadow: 2px 2px 0 var(--brown);
-  padding: 8px 16px;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.btn-paper {
-  background: var(--paper);
-  color: var(--charcoal);
-  border: 1.5px solid rgba(128, 107, 88, 0.55);
-  border-radius: 8px 10px 9px 11px;
-  padding: 8px 14px;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.btn-paper:hover {
-  background: var(--yellow);
-}
-
-.kw-hit {
-  background: var(--success-soft);
-  color: var(--charcoal);
-  border: 1px solid rgba(79, 107, 70, 0.35);
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-weight: 600;
-  font-size: 12px;
-}
-
-.kw-miss {
-  background: var(--error-soft);
-  color: var(--charcoal);
-  border: 1px solid rgba(166, 61, 51, 0.35);
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-weight: 600;
-  font-size: 12px;
-}
-
-.section-label {
+.flat-panel-head {
+  background: var(--bg-panel-head);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 16px;
   font-size: 11.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--brown);
+  color: #DCE6F2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
-/* Selectable option card for Single / Multiple Choice Quizzes */
+/* 2015 Flat Alert / Callout Box */
+.sticky-note,
+.alert-2015 {
+  background: var(--bg-inset) !important;
+  border: 1px solid var(--border) !important;
+  border-left: 4px solid var(--cyan) !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
+  color: var(--text) !important;
+  transform: none !important;
+}
+
+.chalk-code {
+  background: #070C16;
+  color: #E2E8F0;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 12px 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  overflow-x: auto;
+}
+
+/* Classic 2015 Striped Progress Bar */
+.sketch-track,
+.progress-2015 {
+  height: 12px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.sketch-track > div,
+.progress-bar-striped {
+  height: 100%;
+  background-image: linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.14) 25%,
+    transparent 25%,
+    transparent 50%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.14) 75%,
+    transparent 75%,
+    transparent
+  );
+  background-size: 20px 20px;
+}
+
+/* Sharp 2px 2015 Badges */
+.m3-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  line-height: 1.3;
+  border: none;
+}
+
+.m3-pill-primary { background: var(--cyan); color: #06101B; }
+.m3-pill-success { background: var(--emerald); color: #051612; }
+.m3-pill-warning { background: var(--amber); color: #1A1102; }
+.m3-pill-error   { background: var(--red); color: #FFFFFF; }
+.m3-pill-neutral { background: #22314D; color: #DCE6F2; border: 1px solid var(--border); }
+
+/* Tactile 2015 Beveled Flat Buttons */
+button.mat-mdc-unelevated-button,
+a.mat-mdc-unelevated-button,
+.btn-ink {
+  background-color: var(--cyan) !important;
+  color: #06101B !important;
+  border: none !important;
+  border-bottom: 3px solid var(--cyan-dark) !important;
+  border-radius: 3px !important;
+  box-shadow: none !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+  padding: 7px 14px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+button.mat-mdc-outlined-button,
+a.mat-mdc-outlined-button,
+.btn-paper {
+  background-color: #22314D !important;
+  color: #EDF2F7 !important;
+  border: none !important;
+  border-bottom: 3px solid #152136 !important;
+  border-radius: 3px !important;
+  box-shadow: none !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+  padding: 7px 14px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+button.mat-mdc-outlined-button:hover,
+a.mat-mdc-outlined-button:hover,
+.btn-paper:hover {
+  background-color: #2B3D5E !important;
+}
+
+/* Dark Flat Material Form Field Contrast */
+.mat-mdc-form-field {
+  --mdc-outlined-text-field-outline-color: #2E4266;
+  --mdc-outlined-text-field-hover-outline-color: #00B4D8;
+  --mdc-outlined-text-field-focus-outline-color: #00B4D8;
+  --mdc-outlined-text-field-input-text-color: #FFFFFF;
+  --mdc-outlined-text-field-label-text-color: #8FA3BF;
+  --mdc-outlined-text-field-focus-label-text-color: #00B4D8;
+  --mdc-filled-text-field-container-color: #0E1626;
+}
+
+.mat-mdc-select-value,
+.mat-mdc-input-element,
+textarea,
+input,
+select {
+  color: #FFFFFF !important;
+}
+
+.kw-hit {
+  background: var(--emerald);
+  color: #051612;
+  padding: 2px 7px;
+  border-radius: 2px;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.kw-miss {
+  background: var(--red);
+  color: #FFFFFF;
+  padding: 2px 7px;
+  border-radius: 2px;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.section-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+/* Selectable Option Cards (2015 Flat Style) */
 .option-card {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1.5px solid rgba(128, 107, 88, 0.32);
-  background: var(--paper);
+  padding: 11px 14px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: var(--bg-inset);
+  color: var(--text);
   cursor: pointer;
-  transition: border-color 150ms ease, background-color 150ms ease;
+  transition: border-color 120ms ease, background-color 120ms ease;
 }
 
 .option-card:hover {
-  border-color: var(--charcoal);
-  background: rgba(245, 230, 168, 0.25);
+  border-color: var(--cyan);
 }
 
 .option-card.selected {
-  border-color: var(--charcoal);
-  background: rgba(245, 230, 168, 0.55);
+  border-color: var(--cyan);
+  background: #10293D;
 }
