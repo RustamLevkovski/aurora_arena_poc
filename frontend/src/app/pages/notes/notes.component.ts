@@ -69,7 +69,16 @@ const STORAGE_PREFIX = 'aurora_study_notes_v2_';
           <article class="saas-panel" style="padding:18px 20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
               <span class="m3-pill m3-pill-primary mono">#{{ n.tag }}</span>
-              <span style="font-size:12px; color:var(--muted);">{{ n.date }}</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:12px; color:var(--muted);">{{ n.date }}</span>
+                <button
+                  type="button"
+                  (click)="deleteNote(n.id)"
+                  style="background:none; border:none; color:var(--coral); font-size:11.5px; font-weight:600; cursor:pointer; padding:2px 4px;"
+                >
+                  Delete
+                </button>
+              </div>
             </div>
             <h3 style="margin:0 0 6px; font-size:15px; font-weight:600; color:var(--text-strong);">{{ n.title }}</h3>
             <p style="margin:0; font-size:13px; color:var(--text); line-height:1.55;">{{ n.body }}</p>
@@ -167,6 +176,16 @@ export class NotesComponent {
     this.draftTitle = '';
     this.draftBody = '';
     this.showComposer.set(false);
+  }
+
+  deleteNote(id: number): void {
+    const updated = this.notes().filter((n) => n.id !== id);
+    this.notes.set(updated);
+    const uid = this.fb.firebaseUser()?.uid;
+    if (uid) {
+      this.saveLocalNotes(uid, updated);
+    }
+    void this.fb.deleteNoteFromFirestore(id);
   }
 
   private loadLocalNotes(uid: string): StudyNote[] {

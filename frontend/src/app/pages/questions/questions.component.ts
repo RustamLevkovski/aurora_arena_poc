@@ -1,14 +1,16 @@
 import { Component, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { LocalDbService } from '../../services/local-db.service';
+import { HasRoleDirective } from '../../directives/has-role.directive';
 import { Question } from '../../models/aurora.models';
 
 @Component({
   selector: 'app-questions',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatSnackBarModule],
+  imports: [CommonModule, FormsModule, RouterLink, MatSnackBarModule, HasRoleDirective],
   template: `
     <div class="page-container">
       <div class="page-header">
@@ -16,8 +18,60 @@ import { Question } from '../../models/aurora.models';
           <h1>Question Bank &amp; Flashcards</h1>
           <p class="subtitle">Plain short-answer recall questions and interactive single/multiple choice practice</p>
         </div>
-        <span class="m3-pill m3-pill-neutral">{{ filtered().length }} questions</span>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <a routerLink="/flashcards" class="btn-secondary">Open Flip Deck</a>
+          <button
+            *appHasRole="['MENTOR', 'ADMIN']"
+            type="button"
+            class="btn-primary"
+            (click)="showCreate.set(!showCreate())"
+          >
+            {{ showCreate() ? 'Close Form' : '+ New Question' }}
+          </button>
+        </div>
       </div>
+
+      @if (showCreate()) {
+        <section class="saas-panel" style="padding:18px 20px; margin-bottom:18px;">
+          <div style="font-size:14px; font-weight:600; color:var(--text-strong); margin-bottom:12px;">Add Question to Firestore Bank</div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; margin-bottom:10px;">
+            <div>
+              <label class="saas-label">Topic</label>
+              <select class="saas-input" [(ngModel)]="newTopic">
+                <option value="JS Core">JS Core</option>
+                <option value="Frontend">Frontend</option>
+                <option value="Backend">Backend</option>
+                <option value="Databases">Databases</option>
+                <option value="Security">Security</option>
+              </select>
+            </div>
+            <div>
+              <label class="saas-label">Difficulty</label>
+              <select class="saas-input" [(ngModel)]="newDifficulty">
+                <option value="Easy">Easy</option>
+                <option value="Medium">Medium</option>
+                <option value="Hard">Hard</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label class="saas-label">Question Title</label>
+            <input class="saas-input" [(ngModel)]="newTitle" placeholder="e.g. What is a closure in JavaScript?" />
+          </div>
+          <div style="margin-bottom:10px;">
+            <label class="saas-label">Reference Answer</label>
+            <textarea class="saas-input" rows="2" [(ngModel)]="newAnswer" placeholder="Concise 1–2 sentence reference answer..."></textarea>
+          </div>
+          <div style="margin-bottom:12px;">
+            <label class="saas-label">Keywords (comma-separated)</label>
+            <input class="saas-input" [(ngModel)]="newKeywords" placeholder="e.g. lexical scope, outer function, closure" />
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:8px;">
+            <button type="button" class="btn-secondary" (click)="showCreate.set(false)">Cancel</button>
+            <button type="button" class="btn-primary" (click)="createQuestion()">Save Question</button>
+          </div>
+        </section>
+      }
 
       <!-- Inline Filter Toolbar -->
       <div class="filter-bar">
@@ -54,12 +108,22 @@ import { Question } from '../../models/aurora.models';
                 </span>
                 <span class="m3-pill m3-pill-neutral">{{ q.difficulty }}</span>
               </div>
-              <span
-                class="m3-pill"
-                [class]="mastery(q.id) === 'Mastered' ? 'm3-pill-success' : mastery(q.id) === 'Studying' ? 'm3-pill-warning' : 'm3-pill-neutral'"
-              >
-                {{ mastery(q.id) }}
-              </span>
+              <div style="display:flex; gap:8px; align-items:center;">
+                <span
+                  class="m3-pill"
+                  [class]="mastery(q.id) === 'Mastered' ? 'm3-pill-success' : mastery(q.id) === 'Studying' ? 'm3-pill-warning' : 'm3-pill-neutral'"
+                >
+                  {{ mastery(q.id) }}
+                </span>
+                <button
+                  *appHasRole="['ADMIN']"
+                  type="button"
+                  (click)="deleteQuestion(q.id)"
+                  style="background:none; border:none; color:var(--coral); font-size:11.5px; font-weight:600; cursor:pointer;"
+                >
+                  Delete
+                </button>
+              </div>
             </div>
 
             <div class="q-title">{{ q.title }}</div>
@@ -109,7 +173,7 @@ import { Question } from '../../models/aurora.models';
                   type="button"
                   class="btn-primary"
                   style="height:32px; font-size:12.5px;"
-                  [disabled]="(selectedMap()[q.id]?.length || 0) === 0"
+                  [disabled]="!(selectedMap()[q.id] && selectedMap()[q.id].length > 0)"
                   (click)="checkChoice(q)"
                 >
                   Check Answer
@@ -199,9 +263,16 @@ import { Question } from '../../models/aurora.models';
 export class QuestionsComponent {
   readonly search = signal<string>('');
   readonly typeFilter = signal<string>('ALL');
+  readonly showCreate = signal<boolean>(false);
   readonly revealed = signal<Record<string, boolean>>({});
   readonly selectedMap = signal<Record<string, string[]>>({});
   readonly checkedResult = signal<Record<string, { correct: boolean }>>({});
+
+  newTopic = 'JS Core';
+  newDifficulty: 'Easy' | 'Medium' | 'Hard' = 'Easy';
+  newTitle = '';
+  newAnswer = '';
+  newKeywords = '';
 
   readonly filtered = computed(() => {
     const s = this.search().toLowerCase();
@@ -256,5 +327,33 @@ export class QuestionsComponent {
 
     this.checkedResult.update((r) => ({ ...r, [q.id]: { correct } }));
     this.db.rateFlashcard(q.id, correct ? 'Easy' : 'Hard');
+  }
+
+  createQuestion(): void {
+    if (!this.newTitle.trim() || !this.newAnswer.trim()) return;
+    const q: Question = {
+      id: `q-custom-${Date.now().toString(36)}`,
+      topic: this.newTopic,
+      difficulty: this.newDifficulty,
+      type: 'OPEN_ENDED',
+      title: this.newTitle.trim(),
+      referenceAnswer: this.newAnswer.trim(),
+      rubricKeywords: this.newKeywords
+        .split(',')
+        .map((k) => k.trim())
+        .filter(Boolean),
+      status: 'PUBLISHED',
+    };
+    this.db.addQuestion(q);
+    this.newTitle = '';
+    this.newAnswer = '';
+    this.newKeywords = '';
+    this.showCreate.set(false);
+    this.snack.open('Question added and synced to Firestore', 'OK', { duration: 2500 });
+  }
+
+  deleteQuestion(id: string): void {
+    this.db.deleteQuestion(id);
+    this.snack.open('Question deleted from Firestore', 'OK', { duration: 2000 });
   }
 }

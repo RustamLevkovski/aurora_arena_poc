@@ -17,6 +17,7 @@ import {
   Firestore,
   addDoc,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -242,6 +243,62 @@ export class FirebaseService {
       return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Question, 'id'>) }));
     } catch {
       return [];
+    }
+  }
+
+  async saveQuestionToFirestore(question: Question): Promise<void> {
+    try {
+      await setDoc(doc(this.firestore, 'questions', question.id), {
+        ...question,
+        updatedAt: serverTimestamp(),
+      });
+      this.lastSyncStatus.set(`Question "${question.id}" saved to Firestore`);
+    } catch {}
+  }
+
+  async deleteQuestionFromFirestore(questionId: string): Promise<void> {
+    try {
+      await deleteDoc(doc(this.firestore, 'questions', questionId));
+      this.lastSyncStatus.set(`Question "${questionId}" deleted from Firestore`);
+    } catch {}
+  }
+
+  async deleteNoteFromFirestore(noteId: number): Promise<void> {
+    const user = this.firebaseUser();
+    if (!user) return;
+    try {
+      await deleteDoc(doc(this.firestore, 'users', user.uid, 'notes', String(noteId)));
+      this.lastSyncStatus.set('Note deleted from Firestore');
+    } catch {}
+  }
+
+  async saveStudyPlan(plan: { summary: string; steps: string[]; generatedAt: string; source: string }): Promise<void> {
+    const user = this.firebaseUser();
+    if (!user) return;
+    try {
+      await setDoc(doc(this.firestore, 'users', user.uid, 'meta', 'studyPlan'), {
+        ...plan,
+        updatedAt: serverTimestamp(),
+      });
+      this.lastSyncStatus.set('Study plan saved to Firestore');
+    } catch {}
+  }
+
+  async loadStudyPlan(): Promise<{ summary: string; steps: string[]; generatedAt: string; source: string } | null> {
+    const user = this.firebaseUser();
+    if (!user) return null;
+    try {
+      const snap = await getDoc(doc(this.firestore, 'users', user.uid, 'meta', 'studyPlan'));
+      if (!snap.exists()) return null;
+      const v = snap.data() as Record<string, any>;
+      return {
+        summary: String(v['summary'] || ''),
+        steps: Array.isArray(v['steps']) ? v['steps'].map(String) : [],
+        generatedAt: String(v['generatedAt'] || ''),
+        source: String(v['source'] || 'Aurora'),
+      };
+    } catch {
+      return null;
     }
   }
 
@@ -544,6 +601,49 @@ export class FirebaseService {
         lastSeen: Date.now(),
       });
     } catch {}
+  }
+
+  // ==================== 4B. LIVE BLITZ QUIZ (RTDB) ====================
+  async createBlitzRoom(code: string, hostName: string, questionIds: string[]): Promise<void> {
+    await rtdbSet(rtdbRef(this.rtdb, `blitz/${code}`), {
+      code,
+      hostName,
+      status: 'lobby',
+      currentIndex: 0,
+      questionIds,
+      createdAt: Date.now(),
+      players: {},
+    });
+  }
+
+  async joinBlitzRoom(code: string, playerId: string, nickname: string): Promise<void> {
+    await rtdbSet(rtdbRef(this.rtdb, `blitz/${code}/players/${playerId}`), {
+      id: playerId,
+      nickname,
+      score: 0,
+      answered: {},
+      joinedAt: Date.now(),
+    });
+  }
+
+  async setBlitzState(code: string, status: 'lobby' | 'question' | 'finished', currentIndex: number): Promise<void> {
+    await rtdbSet(rtdbRef(this.rtdb, `blitz/${code}/status`), status);
+    await rtdbSet(rtdbRef(this.rtdb, `blitz/${code}/currentIndex`), currentIndex);
+  }
+
+  async submitBlitzScore(code: string, playerId: string, qIndex: number, newScore: number): Promise<void> {
+    await rtdbSet(rtdbRef(this.rtdb, `blitz/${code}/players/${playerId}/score`), newScore);
+    await rtdbSet(rtdbRef(this.rtdb, `blitz/${code}/players/${playerId}/answered/q_${qIndex}`), true);
+  }
+
+  subscribeBlitzRoom(code: string, onRoom: (room: any | null) => void): () => void {
+    try {
+      return onValue(rtdbRef(this.rtdb, `blitz/${code}`), (snap) => {
+        onRoom(snap.val());
+      });
+    } catch {
+      return () => {};
+    }
   }
 
   // ==================== 5. CLOUD STORAGE (WITH SPARK FALLBACK) ====================

@@ -1,7 +1,9 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { LocalDbService } from '../../services/local-db.service';
+import { FirebaseService } from '../../services/firebase.service';
+import { GroqSttService } from '../../services/groq-stt.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -118,8 +120,8 @@ import { LocalDbService } from '../../services/local-db.service';
                 <h2 style="margin:0; font-size:15px; font-weight:600; color:var(--text-strong);">Focus Areas</h2>
                 <p class="subtitle">Lowest-scoring domains</p>
               </div>
-              <button type="button" class="btn-secondary" style="height:30px; font-size:12px;" (click)="showPlan.set(!showPlan())">
-                {{ showPlan() ? 'Hide Plan' : 'Study Plan' }}
+              <button type="button" class="btn-secondary" style="height:30px; font-size:12px;" [disabled]="generatingPlan()" (click)="generateStudyPlan()">
+                {{ generatingPlan() ? 'Generating…' : studyPlan() ? 'Regenerate Plan' : 'Generate AI Plan' }}
               </button>
             </div>
 
@@ -141,11 +143,18 @@ import { LocalDbService } from '../../services/local-db.service';
               </div>
             }
 
-            @if (showPlan()) {
+            @if (studyPlan(); as plan) {
               <div class="saas-inset" style="margin-top:12px; padding:12px 14px; font-size:12.5px; line-height:1.55;">
-                <div class="section-label" style="margin-bottom:6px;">Recommended Next Steps</div>
-                <div>1. Run a <strong>Pressure Room</strong> round on <strong>{{ weakestTopics()[0].topic }}</strong>.</div>
-                <div>2. Complete the <strong>Timed Quiz</strong> to benchmark core fundamentals.</div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <span class="section-label">Saved Study Plan ({{ plan.source }})</span>
+                  <span class="mono" style="font-size:11px; color:var(--muted);">{{ plan.generatedAt }}</span>
+                </div>
+                @if (plan.summary) {
+                  <div style="color:var(--text); margin-bottom:6px;">{{ plan.summary }}</div>
+                }
+                @for (step of plan.steps; track step; let i = $index) {
+                  <div style="color:var(--muted);">{{ i + 1 }}. {{ step }}</div>
+                }
               </div>
             }
           </section>
@@ -155,10 +164,10 @@ import { LocalDbService } from '../../services/local-db.service';
               <h2 style="margin:0; font-size:14px; font-weight:600; color:var(--text-strong);">Quick Practice</h2>
             </div>
 
-            <a routerLink="/questions" class="action-row">
+            <a routerLink="/flashcards" class="action-row">
               <div>
-                <div class="action-title">Question Bank &amp; Flashcards</div>
-                <div class="action-sub">Plain recall questions with Leitner ratings</div>
+                <div class="action-title">Flashcards (Leitner Flip Deck)</div>
+                <div class="action-sub">Space to flip · 1/2/3 spaced-repetition ratings</div>
               </div>
               <span class="action-arrow">→</span>
             </a>
@@ -166,7 +175,7 @@ import { LocalDbService } from '../../services/local-db.service';
             <a routerLink="/quiz" class="action-row">
               <div>
                 <div class="action-title">Timed Quiz Mode</div>
-                <div class="action-sub">Single &amp; multiple choice deterministic test</div>
+                <div class="action-sub">Round-based single &amp; multiple choice with timer</div>
               </div>
               <span class="action-arrow">→</span>
             </a>
@@ -177,6 +186,14 @@ import { LocalDbService } from '../../services/local-db.service';
                 <div class="action-sub">Voice STT + live AI grading out of 10</div>
               </div>
               <span class="action-arrow" style="color:var(--cyan);">→</span>
+            </a>
+
+            <a routerLink="/blitz" class="action-row">
+              <div>
+                <div class="action-title">Live Audience Blitz Quiz</div>
+                <div class="action-sub">Host or join a real-time room with live leaderboard</div>
+              </div>
+              <span class="action-arrow">→</span>
             </a>
           </section>
         </div>
@@ -224,8 +241,9 @@ import { LocalDbService } from '../../services/local-db.service';
     }
   `],
 })
-export class DashboardComponent {
-  readonly showPlan = signal<boolean>(false);
+export class DashboardComponent implements OnInit {
+  readonly generatingPlan = signal<boolean>(false);
+  readonly studyPlan = signal<{ summary: string; steps: string[]; generatedAt: string; source: string } | null>(null);
 
   readonly flashcardCount = computed(
     () => Object.keys(this.db.flashcardProgress()).length,
@@ -252,7 +270,92 @@ export class DashboardComponent {
       .join(' ');
   });
 
-  constructor(public readonly db: LocalDbService) {}
+  constructor(
+    public readonly db: LocalDbService,
+    private readonly fb: FirebaseService,
+    private readonly groq: GroqSttService,
+  ) {}
+
+  async ngOnInit(): Promise<void> {
+    const saved = await this.fb.loadStudyPlan();
+    if (saved) {
+      this.studyPlan.set(saved);
+    }
+  }
+
+  async generateStudyPlan(): Promise<void> {
+    this.generatingPlan.set(true);
+    const weak = this.weakestTopics();
+    const weakestNames = weak.map((w) => `${w.topic} (${w.score}%)`).join(', ');
+    const today = new Date().toLocaleDateString();
+
+    try {
+      if (this.groq.hasApiKey()) {
+        const modelsRes = await fetch('https://api.groq.com/openai/v1/models', {
+          headers: { Authorization: `Bearer ${this.groq.apiKey().trim()}` },
+        });
+        const modelsJson = (await modelsRes.json()) as { data?: Array<{ id: string }> };
+        const chatModel = (modelsJson.data || [])
+          .map((m) => m.id)
+          .find((id) => !/whisper|tts|playai|guard|safeguard|orpheus|compound/i.test(id));
+
+        if (chatModel) {
+          const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${this.groq.apiKey().trim()}`,
+            },
+            body: JSON.stringify({
+              model: chatModel,
+              temperature: 0.2,
+              response_format: { type: 'json_object' },
+              messages: [
+                {
+                  role: 'system',
+                  content: 'Create a short, practical 3-step technical interview study plan in simple B2 English. Return JSON: {"summary":"1 sentence","steps":["step 1","step 2","step 3"]}.',
+                },
+                {
+                  role: 'user',
+                  content: `Candidate Readiness: ${this.db.readinessScore()}%. Weakest topics: ${weakestNames}.`,
+                },
+              ],
+            }),
+          });
+          if (res.ok) {
+            const json = (await res.json()) as any;
+            const parsed = JSON.parse(json?.choices?.[0]?.message?.content || '{}');
+            const plan = {
+              summary: String(parsed.summary || `Focus on ${weak[0].topic} and ${weak[1].topic} this week.`),
+              steps: Array.isArray(parsed.steps) ? parsed.steps.map(String).slice(0, 3) : [],
+              generatedAt: today,
+              source: 'Groq AI',
+            };
+            this.studyPlan.set(plan);
+            await this.fb.saveStudyPlan(plan);
+            return;
+          }
+        }
+      }
+    } catch {
+      // Fallback to rule-based plan below
+    } finally {
+      this.generatingPlan.set(false);
+    }
+
+    const fallbackPlan = {
+      summary: `Focus on ${weak[0].topic} (${weak[0].score}%) and ${weak[1].topic} (${weak[1].score}%) to push Readiness above 75%.`,
+      steps: [
+        `Review all ${weak[0].topic} cards in Flashcards until rated Easy twice.`,
+        `Run a 3-minute Timed Quiz round to check core fundamentals.`,
+        `Record a short answer on ${weak[0].topic} in The Pressure Room and review missed keywords.`,
+      ],
+      generatedAt: today,
+      source: 'Aurora Planner',
+    };
+    this.studyPlan.set(fallbackPlan);
+    await this.fb.saveStudyPlan(fallbackPlan);
+  }
 
   topicScore(name: string): number {
     return this.db.topicScores().find((t) => t.topic === name)?.score ?? 0;

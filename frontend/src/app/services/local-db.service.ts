@@ -448,6 +448,15 @@ export class LocalDbService {
       ...this.state(),
       questions: [question, ...this.state().questions],
     });
+    void this.fb.saveQuestionToFirestore(question);
+  }
+
+  deleteQuestion(questionId: string): void {
+    this.persist({
+      ...this.state(),
+      questions: this.state().questions.filter((q) => q.id !== questionId),
+    });
+    void this.fb.deleteQuestionFromFirestore(questionId);
   }
 
   rateFlashcard(questionId: string, rating: 'Hard' | 'Medium' | 'Easy'): void {

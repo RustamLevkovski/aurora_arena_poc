@@ -116,6 +116,10 @@ import { HasRoleDirective } from './directives/has-role.directive';
 
               <div class="nav-group">
                 <div class="nav-group-label">Practice</div>
+                <a routerLink="/flashcards" routerLinkActive="active" class="nav-item">
+                  <mat-icon>style</mat-icon>
+                  <span>Flashcards</span>
+                </a>
                 <a routerLink="/questions" routerLinkActive="active" class="nav-item">
                   <mat-icon>format_list_bulleted</mat-icon>
                   <span>Question Bank</span>
@@ -127,6 +131,10 @@ import { HasRoleDirective } from './directives/has-role.directive';
                 <a routerLink="/pressure-room" routerLinkActive="active" class="nav-item">
                   <mat-icon>mic</mat-icon>
                   <span>Pressure Room</span>
+                </a>
+                <a routerLink="/blitz" routerLinkActive="active" class="nav-item">
+                  <mat-icon>bolt</mat-icon>
+                  <span>Live Blitz Quiz</span>
                 </a>
                 <a routerLink="/notes" routerLinkActive="active" class="nav-item">
                   <mat-icon>description</mat-icon>
@@ -191,9 +199,11 @@ import { HasRoleDirective } from './directives/has-role.directive';
             <nav class="mobile-nav" aria-label="Mobile navigation">
               <a routerLink="/dashboard" routerLinkActive="active" class="mobile-nav-link">Dashboard</a>
               <a routerLink="/roadmap" routerLinkActive="active" class="mobile-nav-link">Roadmap</a>
+              <a routerLink="/flashcards" routerLinkActive="active" class="mobile-nav-link">Flashcards</a>
               <a routerLink="/questions" routerLinkActive="active" class="mobile-nav-link">Questions</a>
               <a routerLink="/quiz" routerLinkActive="active" class="mobile-nav-link">Quiz</a>
               <a routerLink="/pressure-room" routerLinkActive="active" class="mobile-nav-link">Pressure</a>
+              <a routerLink="/blitz" routerLinkActive="active" class="mobile-nav-link">Blitz</a>
               <a routerLink="/analytics" routerLinkActive="active" class="mobile-nav-link">Analytics</a>
               <a routerLink="/notes" routerLinkActive="active" class="mobile-nav-link">Notes</a>
               <a *appHasRole="['MENTOR', 'ADMIN']" routerLink="/admin" routerLinkActive="active" class="mobile-nav-link">Admin</a>
