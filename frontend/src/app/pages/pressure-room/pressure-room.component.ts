@@ -100,11 +100,11 @@ import { Question } from '../../models/aurora.models';
 
           @if (!keyboardOnly()) {
             <div style="display:flex; flex-direction:column; align-items:center; gap:12px; padding:10px 0;">
-              <!-- Groq API Key Configuration (Free Tier, stored only in browser localStorage) -->
+              <!-- Groq API Key Configuration (Free Tier, shared for Voice STT + AI Evaluation) -->
               @if (!groq.hasApiKey() || editingKey()) {
                 <div class="neu-in" style="width:100%; padding:14px; box-sizing:border-box;">
                   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                    <span class="section-label">Groq Whisper API Key (Free Tier)</span>
+                    <span class="section-label">Groq API Key (Voice STT + AI Evaluation)</span>
                     <a href="https://console.groq.com/keys" target="_blank" rel="noopener" style="font-size:11.5px; color:var(--cyan); text-decoration:none; font-weight:700;">
                       Get Free Key ↗
                     </a>
@@ -114,7 +114,7 @@ import { Question } from '../../models/aurora.models';
                       type="password"
                       [ngModel]="keyDraft()"
                       (ngModelChange)="keyDraft.set($event)"
-                      placeholder="Paste gsk_... key (saved locally in your browser)"
+                      placeholder="Paste gsk_... key (powers both Voice & AI Grading)"
                       style="flex:1; padding:9px 12px; border-radius:10px; border:1px solid var(--border); background:var(--base); color:#FFFFFF; font-size:12.5px;"
                     />
                     <button type="button" class="btn-ink" style="padding:8px 14px;" (click)="saveGroqKey()">
@@ -124,7 +124,7 @@ import { Question } from '../../models/aurora.models';
                 </div>
               } @else {
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:center;">
-                  <span class="m3-pill m3-pill-success">Groq Whisper v3 Turbo Ready</span>
+                  <span class="m3-pill m3-pill-success">Groq AI Ready (Whisper v3 + Llama 3.3 70B)</span>
                   @if (groq.lastLatencyMs() !== null) {
                     <span class="m3-pill m3-pill-primary mono">{{ groq.lastLatencyMs() }}ms</span>
                   }

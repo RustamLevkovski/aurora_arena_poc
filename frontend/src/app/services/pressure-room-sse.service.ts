@@ -52,15 +52,18 @@ export class PressureRoomSseService {
         await this.runGroqAiEvaluation(payload, this.groq.apiKey().trim(), handlers);
         return;
       } catch (err: any) {
+        const msg = err?.message || 'Groq Chat API request failed';
         this.xray.emitLocal({
           method: 'POST',
           path: '/groq/v1/chat/completions',
           status: 500,
           durationMs: 0,
-          badge: 'GROQ LLM FALLBACK',
-          severity: 'warning',
-          details: err?.message || 'Groq LLM failed, falling back to backend/local evaluator',
+          badge: 'GROQ LLM ERROR',
+          severity: 'alert',
+          details: msg,
         });
+        handlers.onError?.(`Groq Llama 3.3 70B error: ${msg}`);
+        return;
       }
     }
 
