@@ -37,78 +37,70 @@ const BASE_MODULES: Array<Omit<RoadmapModule, 'status' | 'pct' | 'color'>> = [
     <div class="page-container">
       <div class="page-header">
         <div>
-          <div class="font-hand" style="font-size:18px; color:var(--brown);">Study Path · 11 Core Engineering Tracks</div>
           <h1>Learning Roadmap</h1>
+          <p class="subtitle">11 core engineering tracks · Progress updates automatically from your practice sessions</p>
         </div>
-        <div style="display:flex; flex-wrap:wrap; gap:8px;">
-          <span class="m3-pill m3-pill-success">✓ Completed ({{ completedCount() }})</span>
-          <span class="m3-pill m3-pill-primary">✎ In Progress ({{ inProgressCount() }})</span>
-          <span class="m3-pill m3-pill-warning">○ Not Started ({{ notStartedCount() }})</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <span class="m3-pill m3-pill-success">Completed: {{ completedCount() }}</span>
+          <span class="m3-pill m3-pill-primary">In Progress: {{ inProgressCount() }}</span>
+          <span class="m3-pill m3-pill-neutral">Not Started: {{ notStartedCount() }}</span>
         </div>
       </div>
 
-      <div class="roadmap-grid">
-        @for (m of modules(); track m.num) {
-          <div class="paper-card roadmap-card">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-              <div>
-                <div class="font-hand" style="font-size:15px; color:var(--brown);">Module {{ m.num }}</div>
-                <h3 style="margin:2px 0 0; font-size:16px; font-weight:700;">{{ m.name }}</h3>
-              </div>
-              <span class="status-tag" [style.background]="m.color">{{ m.status }}</span>
-            </div>
-
-            <div style="margin:14px 0;">
-              <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--brown); margin-bottom:5px;">
-                <span>Progress</span>
-                <strong style="color:var(--charcoal);">{{ m.pct }}%</strong>
-              </div>
-              <div class="sketch-track">
-                <div [style.width.%]="m.pct" [style.background]="m.color" style="height:100%;"></div>
-              </div>
-            </div>
-
-            <div class="card-footer">
-              <span>{{ m.questions }} questions · ~{{ m.hours }}</span>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <strong style="color:var(--charcoal);">{{ m.difficulty }}</strong>
-                <a routerLink="/questions" class="btn-paper" style="padding:4px 10px; font-size:11.5px;">Study →</a>
-              </div>
-            </div>
-          </div>
-        }
+      <div class="saas-table-wrap">
+        <table class="saas-table">
+          <thead>
+            <tr>
+              <th style="width:56px;">#</th>
+              <th>Module</th>
+              <th>Domain</th>
+              <th>Difficulty</th>
+              <th>Scope</th>
+              <th style="min-width:170px;">Progress</th>
+              <th>Status</th>
+              <th style="text-align:right;">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of modules(); track m.num) {
+              <tr>
+                <td class="mono" style="color:var(--muted);">{{ m.num }}</td>
+                <td style="font-weight:600; color:var(--text-strong);">{{ m.name }}</td>
+                <td style="color:var(--muted);">{{ m.topicKey }}</td>
+                <td>
+                  <span class="m3-pill" [class]="m.difficulty === 'Hard' ? 'm3-pill-warning' : 'm3-pill-neutral'">
+                    {{ m.difficulty }}
+                  </span>
+                </td>
+                <td style="color:var(--muted); white-space:nowrap;">{{ m.questions }} Q · ~{{ m.hours }}</td>
+                <td>
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <div class="sketch-track" style="flex:1;">
+                      <div [style.width.%]="m.pct" [style.background]="m.color"></div>
+                    </div>
+                    <span class="mono" style="font-size:12px; width:34px; text-align:right; color:var(--muted);">{{ m.pct }}%</span>
+                  </div>
+                </td>
+                <td>
+                  <span
+                    class="m3-pill"
+                    [class]="m.status === 'Completed' ? 'm3-pill-success' : m.status === 'In Progress' ? 'm3-pill-primary' : 'm3-pill-neutral'"
+                  >
+                    {{ m.status }}
+                  </span>
+                </td>
+                <td style="text-align:right;">
+                  <a routerLink="/questions" class="btn-secondary" style="height:28px; padding:0 10px; font-size:12px;">
+                    Study
+                  </a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
       </div>
     </div>
   `,
-  styles: [`
-    .roadmap-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-      gap: 18px;
-    }
-    .roadmap-card {
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-    .status-tag {
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      color: #0D1320;
-    }
-    .card-footer {
-      padding-top: 14px;
-      border-top: 1px solid rgba(135, 145, 168, 0.14);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12px;
-      color: var(--muted);
-    }
-  `],
 })
 export class RoadmapComponent {
   readonly modules = computed<RoadmapModule[]>(() => {

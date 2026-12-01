@@ -23,151 +23,184 @@ import { HasRoleDirective } from './directives/has-role.directive';
     HasRoleDirective,
   ],
   template: `
-    <mat-sidenav-container class="soft-shell">
-      <!-- 2020 Soft UI X-Ray / Architect Mode Drawer -->
+    <mat-sidenav-container class="app-shell">
+      <!-- X-Ray / Telemetry Inspector Drawer -->
       <mat-sidenav
         position="end"
         mode="over"
         [opened]="xray.isOpen()"
         (closedStart)="xray.isOpen.set(false)"
-        class="xray-sidenav"
+        class="xray-drawer"
       >
         <div class="xray-header">
           <div>
-            <div class="section-label">Architect Mode</div>
-            <div class="xray-title">X-Ray</div>
+            <div class="section-label">Inspector</div>
+            <div class="xray-title">X-Ray Telemetry</div>
           </div>
-          <button (click)="xray.toggle()" class="neu-icon-btn" aria-label="Close X-Ray">✕</button>
+          <button (click)="xray.toggle()" class="icon-close-btn" aria-label="Close X-Ray">
+            <mat-icon>close</mat-icon>
+          </button>
         </div>
 
         <div class="xray-body">
-          <button (click)="xray.flushCache()" class="flush-btn">Flush Cache</button>
+          <button (click)="xray.flushCache()" class="btn-secondary" style="width:100%;">
+            Clear Event Log
+          </button>
 
-          <div class="section-label" style="margin:18px 0 12px;">Live Request Waterfall</div>
+          <div class="section-label" style="margin:18px 0 10px;">Request Waterfall</div>
 
-          <div style="display:flex; flex-direction:column; gap:14px;">
+          <div class="xray-list">
             @for (ev of xray.events(); track ev.id + ev.timestamp) {
-              <div class="xray-event-card" [class.alert-card]="ev.severity === 'alert'">
-                <div class="mono" style="display:flex; justify-content:space-between; font-weight:700; gap:8px; font-size:12.5px;">
-                  <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                    {{ ev.method }} {{ ev.path }}
-                  </span>
+              <div class="xray-item" [class.is-alert]="ev.severity === 'alert'">
+                <div class="mono xray-row-top">
+                  <span class="xray-path">{{ ev.method }} {{ ev.path }}</span>
                   <span
-                    style="white-space:nowrap;"
+                    class="xray-status"
                     [style.color]="ev.severity === 'alert' ? 'var(--coral)' : ev.severity === 'warning' ? 'var(--amber)' : 'var(--emerald)'"
                   >
                     {{ ev.badge }}
                   </span>
                 </div>
                 @if (ev.details) {
-                  <div style="color:var(--muted); margin-top:4px; font-size:12px;">{{ ev.details }}</div>
+                  <div class="xray-details">{{ ev.details }}</div>
                 }
-                <div class="mono" style="color:var(--muted); margin-top:6px; display:flex; justify-content:space-between; font-size:11px;">
+                <div class="mono xray-meta">
                   <span>{{ ev.timestamp }} · {{ ev.status }}</span>
-                  <span>id: {{ ev.id }}</span>
+                  <span>{{ ev.id }}</span>
                 </div>
               </div>
             } @empty {
-              <div class="neu-in" style="padding:16px; font-size:12.5px; color:var(--muted);">
-                Evaluate an answer in <strong style="color:var(--text);">Pressure Room</strong> or submit a <strong style="color:var(--text);">Timed Quiz</strong> to inspect live telemetry events.
+              <div class="saas-inset" style="padding:14px; font-size:12.5px; color:var(--muted);">
+                Run an evaluation in <strong style="color:var(--text);">Pressure Room</strong> or submit a <strong style="color:var(--text);">Timed Quiz</strong> to inspect live API &amp; Firebase telemetry.
               </div>
             }
           </div>
         </div>
       </mat-sidenav>
 
-      <mat-sidenav-content class="soft-content">
-        <div class="soft-layout">
-          <!-- 2020 Collapsed Icon Sidebar -->
-          <aside class="soft-sidebar">
-            <div class="side-top">
-              <a routerLink="/dashboard" class="brand-orb" title="Aurora Arena">
-                <svg viewBox="0 0 36 36" width="24" height="24" fill="none">
-                  <path d="M18 5L29 29H23.6L18 16.4L12.4 29H7L18 5Z" fill="#2CD3E1"/>
-                  <path d="M11 23C14 20.8 22 20.8 25 23" stroke="#8C7CF0" stroke-width="2.6" stroke-linecap="round"/>
-                </svg>
+      <mat-sidenav-content class="app-content">
+        <div class="workspace-frame">
+          <!-- 2020-Era Structured Desktop Sidebar -->
+          <aside class="sidebar">
+            <div class="sidebar-brand">
+              <a routerLink="/dashboard" class="brand-link">
+                <span class="brand-mark">
+                  <svg viewBox="0 0 36 36" width="20" height="20" fill="none">
+                    <path d="M18 5L29 29H23.6L18 16.4L12.4 29H7L18 5Z" fill="#2CD3E1"/>
+                    <path d="M11 23C14 20.8 22 20.8 25 23" stroke="#8C7CF0" stroke-width="2.6" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <span class="brand-text">
+                  <strong>Aurora Arena</strong>
+                  <span>Interview Prep</span>
+                </span>
               </a>
-
-              <nav class="side-nav">
-                <a routerLink="/dashboard" routerLinkActive="active" class="side-icon" title="Dashboard">
-                  <mat-icon>home</mat-icon>
-                </a>
-                <a routerLink="/roadmap" routerLinkActive="active" class="side-icon" title="Learning Roadmap">
-                  <mat-icon>alt_route</mat-icon>
-                </a>
-                <a routerLink="/questions" routerLinkActive="active" class="side-icon" title="Question Bank">
-                  <mat-icon>format_list_bulleted</mat-icon>
-                </a>
-                <a routerLink="/quiz" routerLinkActive="active" class="side-icon" title="Timed Quiz">
-                  <mat-icon>timer</mat-icon>
-                </a>
-                <a routerLink="/pressure-room" routerLinkActive="active" class="side-icon" title="The Pressure Room">
-                  <mat-icon>mic</mat-icon>
-                </a>
-                <a routerLink="/analytics" routerLinkActive="active" class="side-icon" title="Progress & Analytics">
-                  <mat-icon>insights</mat-icon>
-                </a>
-                <a routerLink="/notes" routerLinkActive="active" class="side-icon" title="Personal Notes">
-                  <mat-icon>sticky_note_2</mat-icon>
-                </a>
-                <a *appHasRole="['MENTOR', 'ADMIN']" routerLink="/admin" routerLinkActive="active" class="side-icon" title="Cohort & Firebase Admin">
-                  <mat-icon>admin_panel_settings</mat-icon>
-                </a>
-              </nav>
             </div>
 
-            <div class="side-bottom">
-              <button (click)="xray.toggle()" class="side-icon" [class.active]="xray.isOpen()" title="X-Ray Mode">
-                <mat-icon>monitor_heart</mat-icon>
-              </button>
-              <a routerLink="/auth" class="avatar-orb" [title]="(fb.firebaseUser()?.email || 'Sign In') + ' (' + fb.userRole() + ')'">
-                {{ initials() }}
+            <nav class="sidebar-nav" aria-label="Main navigation">
+              <div class="nav-group">
+                <div class="nav-group-label">Overview</div>
+                <a routerLink="/dashboard" routerLinkActive="active" class="nav-item">
+                  <mat-icon>dashboard</mat-icon>
+                  <span>Dashboard</span>
+                </a>
+                <a routerLink="/roadmap" routerLinkActive="active" class="nav-item">
+                  <mat-icon>alt_route</mat-icon>
+                  <span>Learning Roadmap</span>
+                </a>
+                <a routerLink="/analytics" routerLinkActive="active" class="nav-item">
+                  <mat-icon>insights</mat-icon>
+                  <span>Analytics</span>
+                </a>
+              </div>
+
+              <div class="nav-group">
+                <div class="nav-group-label">Practice</div>
+                <a routerLink="/questions" routerLinkActive="active" class="nav-item">
+                  <mat-icon>format_list_bulleted</mat-icon>
+                  <span>Question Bank</span>
+                </a>
+                <a routerLink="/quiz" routerLinkActive="active" class="nav-item">
+                  <mat-icon>timer</mat-icon>
+                  <span>Timed Quiz</span>
+                </a>
+                <a routerLink="/pressure-room" routerLinkActive="active" class="nav-item">
+                  <mat-icon>mic</mat-icon>
+                  <span>Pressure Room</span>
+                </a>
+                <a routerLink="/notes" routerLinkActive="active" class="nav-item">
+                  <mat-icon>description</mat-icon>
+                  <span>Personal Notes</span>
+                </a>
+              </div>
+
+              <div class="nav-group" *appHasRole="['MENTOR', 'ADMIN']">
+                <div class="nav-group-label">Administration</div>
+                <a routerLink="/admin" routerLinkActive="active" class="nav-item">
+                  <mat-icon>admin_panel_settings</mat-icon>
+                  <span>Cohort &amp; Admin</span>
+                </a>
+              </div>
+            </nav>
+
+            <div class="sidebar-footer">
+              <a routerLink="/auth" routerLinkActive="active" class="user-card">
+                <span class="user-avatar">{{ initials() }}</span>
+                <span class="user-meta">
+                  <span class="user-name">{{ fb.firebaseUser()?.displayName || fb.firebaseUser()?.email || 'Sign In' }}</span>
+                  <span class="user-role">{{ fb.isAuthenticated() ? fb.userRole() : 'Guest' }}</span>
+                </span>
               </a>
             </div>
           </aside>
 
-          <!-- Main Soft UI Workspace -->
-          <div class="soft-main">
-            <header class="soft-topbar">
-              <div class="topbar-brand-mobile">
-                <span class="section-label">Aurora Arena · Soft UI</span>
+          <!-- Main Application Column -->
+          <div class="main-column">
+            <header class="topbar">
+              <div class="topbar-left">
+                <a routerLink="/dashboard" class="mobile-brand">Aurora Arena</a>
                 @if (fb.isAuthenticated()) {
-                  <span class="m3-pill m3-pill-primary" style="margin-left:10px;">Readiness {{ db.readinessScore() }}%</span>
-                  <span class="m3-pill m3-pill-success" style="margin-left:8px;">{{ fb.userRole() }}</span>
+                  <span class="topbar-stat">
+                    Readiness
+                    <strong>{{ db.hasAnyProgress() ? db.readinessScore() + '%' : '—' }}</strong>
+                  </span>
+                  <span class="topbar-divider"></span>
+                  <span class="m3-pill m3-pill-neutral">{{ fb.userRole() }}</span>
                 } @else {
-                  <span class="m3-pill m3-pill-warning" style="margin-left:10px;">Not Signed In</span>
+                  <span class="m3-pill m3-pill-warning">Signed Out</span>
                 }
               </div>
 
-              <div class="topbar-actions">
-                <button (click)="xray.toggle()" class="neu-pill-btn" [class.pressed]="xray.isOpen()">
-                  <span class="dot" [class.live]="xray.isOpen() || xray.events().length > 0"></span>
+              <div class="topbar-right">
+                <button (click)="xray.toggle()" class="btn-ghost" [class.xray-active]="xray.isOpen()">
+                  <span class="status-dot" [class.live]="xray.isOpen() || xray.events().length > 0"></span>
                   <span>X-Ray</span>
                   @if (xray.events().length > 0) {
-                    <span class="xray-badge">{{ xray.events().length }}</span>
+                    <span class="count-chip">{{ xray.events().length }}</span>
                   }
                 </button>
                 @if (fb.isAuthenticated()) {
-                  <a routerLink="/pressure-room" class="btn-ink" style="padding:8px 16px;">Practice Mode</a>
+                  <a routerLink="/pressure-room" class="btn-primary">Start Practice</a>
                 } @else {
-                  <a routerLink="/auth" class="btn-ink" style="padding:8px 16px;">Sign In</a>
+                  <a routerLink="/auth" class="btn-primary">Sign In</a>
                 }
               </div>
             </header>
 
-            <!-- Mobile Navigation Strip -->
-            <nav class="mobile-strip">
-              <a routerLink="/dashboard" routerLinkActive="pressed" class="neu-pill-btn">Dashboard</a>
-              <a routerLink="/roadmap" routerLinkActive="pressed" class="neu-pill-btn">Roadmap</a>
-              <a routerLink="/questions" routerLinkActive="pressed" class="neu-pill-btn">Questions</a>
-              <a routerLink="/quiz" routerLinkActive="pressed" class="neu-pill-btn">Quiz</a>
-              <a routerLink="/pressure-room" routerLinkActive="pressed" class="neu-pill-btn">Pressure</a>
-              <a routerLink="/analytics" routerLinkActive="pressed" class="neu-pill-btn">Analytics</a>
-              <a routerLink="/notes" routerLinkActive="pressed" class="neu-pill-btn">Notes</a>
-              <a *appHasRole="['MENTOR', 'ADMIN']" routerLink="/admin" routerLinkActive="pressed" class="neu-pill-btn">Admin</a>
+            <!-- Tablet / Mobile Navigation Bar -->
+            <nav class="mobile-nav" aria-label="Mobile navigation">
+              <a routerLink="/dashboard" routerLinkActive="active" class="mobile-nav-link">Dashboard</a>
+              <a routerLink="/roadmap" routerLinkActive="active" class="mobile-nav-link">Roadmap</a>
+              <a routerLink="/questions" routerLinkActive="active" class="mobile-nav-link">Questions</a>
+              <a routerLink="/quiz" routerLinkActive="active" class="mobile-nav-link">Quiz</a>
+              <a routerLink="/pressure-room" routerLinkActive="active" class="mobile-nav-link">Pressure</a>
+              <a routerLink="/analytics" routerLinkActive="active" class="mobile-nav-link">Analytics</a>
+              <a routerLink="/notes" routerLinkActive="active" class="mobile-nav-link">Notes</a>
+              <a *appHasRole="['MENTOR', 'ADMIN']" routerLink="/admin" routerLinkActive="active" class="mobile-nav-link">Admin</a>
+              <a routerLink="/auth" routerLinkActive="active" class="mobile-nav-link">Account</a>
             </nav>
 
-            <main>
+            <main class="main-outlet">
               <router-outlet></router-outlet>
             </main>
           </div>
@@ -176,196 +209,352 @@ import { HasRoleDirective } from './directives/has-role.directive';
     </mat-sidenav-container>
   `,
   styles: [`
-    .soft-shell, .soft-content {
+    .app-shell, .app-content {
       min-height: 100vh;
-      background: var(--base);
+      background: var(--bg-canvas);
     }
-    .soft-layout {
+    .workspace-frame {
       display: flex;
       min-height: 100vh;
     }
-    .soft-sidebar {
-      width: 86px;
+
+    /* Sidebar */
+    .sidebar {
+      width: 232px;
       flex-shrink: 0;
-      padding: 24px 0;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
       position: sticky;
       top: 0;
       height: 100vh;
-      box-sizing: border-box;
     }
-    .side-top, .side-bottom, .side-nav {
+    .sidebar-brand {
+      height: 54px;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+    }
+    .brand-link {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text-strong);
+    }
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .brand-text {
       display: flex;
       flex-direction: column;
-      align-items: center;
-      gap: 14px;
+      line-height: 1.15;
     }
-    .side-top { gap: 28px; }
-    .brand-orb {
-      width: 48px;
-      height: 48px;
-      border-radius: 16px;
-      background: var(--base);
-      box-shadow: var(--shadow-out-sm);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      text-decoration: none;
+    .brand-text strong {
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
     }
-    .side-icon {
-      width: 46px;
-      height: 46px;
-      border-radius: 14px;
-      border: none;
-      background: var(--base);
+    .brand-text span {
+      font-size: 11px;
       color: var(--muted);
+    }
+
+    .sidebar-nav {
+      flex: 1;
+      padding: 14px 10px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .nav-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .nav-group-label {
+      padding: 0 10px 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+    .nav-item {
       display: flex;
       align-items: center;
-      justify-content: center;
+      gap: 10px;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 6px;
+      color: var(--muted);
       text-decoration: none;
-      cursor: pointer;
-      transition: all 150ms ease;
+      font-size: 13px;
+      font-weight: 500;
+      transition: background-color 120ms ease, color 120ms ease;
     }
-    .side-icon:hover {
+    .nav-item mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+    .nav-item:hover {
+      background: var(--bg-hover);
       color: var(--text);
-      box-shadow: var(--shadow-out-sm);
     }
-    .side-icon.active {
+    .nav-item.active {
+      background: var(--primary-soft);
       color: var(--cyan);
-      box-shadow: var(--shadow-in);
+      font-weight: 600;
     }
-    .avatar-orb {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      background: var(--base);
-      box-shadow: var(--shadow-out-sm);
-      color: var(--violet);
-      font-size: 12px;
-      font-weight: 800;
+
+    .sidebar-footer {
+      padding: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .user-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px;
+      border-radius: 6px;
+      text-decoration: none;
+      color: var(--text);
+      transition: background-color 120ms ease;
+    }
+    .user-card:hover,
+    .user-card.active {
+      background: var(--bg-hover);
+    }
+    .user-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--cyan);
+      font-size: 11.5px;
+      font-weight: 700;
       display: flex;
       align-items: center;
       justify-content: center;
-      text-decoration: none;
+      flex-shrink: 0;
     }
-    .soft-main {
+    .user-meta {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.25;
+    }
+    .user-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .user-role {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Main Column & Topbar */
+    .main-column {
       flex: 1;
       min-width: 0;
       display: flex;
       flex-direction: column;
     }
-    .soft-topbar {
-      padding: 20px 32px 10px;
+    .topbar {
+      height: 54px;
+      padding: 0 32px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-canvas);
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
     }
-    .topbar-actions {
+    .topbar-left,
+    .topbar-right {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
-    .neu-pill-btn {
+    .mobile-brand {
+      display: none;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-strong);
+      text-decoration: none;
+      margin-right: 6px;
+    }
+    .topbar-stat {
+      font-size: 12.5px;
+      color: var(--muted);
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      padding: 9px 15px;
-      border-radius: 14px;
-      border: none;
-      background: var(--base);
-      color: var(--text);
-      box-shadow: var(--shadow-out-sm);
-      font-size: 12.5px;
+      gap: 6px;
+    }
+    .topbar-stat strong {
+      color: var(--text-strong);
       font-weight: 700;
-      text-decoration: none;
-      cursor: pointer;
-      white-space: nowrap;
     }
-    .neu-pill-btn:hover { color: var(--cyan); }
-    .neu-pill-btn.pressed {
-      box-shadow: var(--shadow-in);
-      color: var(--cyan);
+    .topbar-divider {
+      width: 1px;
+      height: 16px;
+      background: var(--border);
     }
-    .dot {
-      width: 7px;
-      height: 7px;
+    .status-dot {
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
       background: var(--muted);
     }
-    .dot.live { background: var(--emerald); }
-    .xray-badge {
-      background: var(--cyan);
-      color: #0D1320;
-      padding: 1px 6px;
-      border-radius: 999px;
-      font-size: 10.5px;
+    .status-dot.live {
+      background: var(--emerald);
     }
-    .mobile-strip {
+    .xray-active {
+      background: var(--bg-hover);
+      color: var(--text-strong);
+    }
+    .count-chip {
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      padding: 0 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    /* Mobile Navigation */
+    .mobile-nav {
       display: none;
-      padding: 8px 20px 14px;
-      gap: 10px;
+      padding: 8px 16px;
+      gap: 4px;
       overflow-x: auto;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-sidebar);
     }
-    .xray-sidenav {
+    .mobile-nav-link {
+      padding: 5px 10px;
+      border-radius: 5px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .mobile-nav-link.active {
+      background: var(--primary-soft);
+      color: var(--cyan);
+    }
+
+    /* X-Ray Inspector Drawer */
+    .xray-drawer {
       width: 380px;
       max-width: 92vw;
-      background: var(--base);
-      box-shadow: -12px 0 30px rgba(0, 0, 0, 0.45);
-      padding: 24px;
-      box-sizing: border-box;
+      background: var(--bg-sidebar);
+      border-left: 1px solid var(--border-strong);
+      padding: 20px;
     }
     .xray-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 18px;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
     }
     .xray-title {
-      font-size: 22px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-strong);
+      margin-top: 2px;
     }
-    .neu-icon-btn {
-      width: 40px;
-      height: 40px;
-      border-radius: 14px;
-      border: none;
-      background: var(--base);
+    .icon-close-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .icon-close-btn:hover {
+      background: var(--bg-hover);
       color: var(--text);
-      box-shadow: var(--shadow-out-sm);
-      cursor: pointer;
-      font-weight: 700;
     }
-    .flush-btn {
-      width: 100%;
-      padding: 12px;
-      border-radius: 14px;
-      border: none;
-      background: var(--violet);
-      color: #FFFFFF;
-      font-weight: 700;
-      font-size: 13px;
-      box-shadow: 5px 5px 12px var(--lo), -4px -4px 10px var(--hi);
-      cursor: pointer;
+    .icon-close-btn mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
     }
-    .xray-event-card {
-      padding: 14px 16px;
-      border-radius: 14px;
-      background: var(--base);
-      box-shadow: var(--shadow-out-sm);
+    .xray-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
-    .xray-event-card.alert-card {
-      box-shadow: var(--shadow-out-sm), inset 3px 0 0 var(--coral);
+    .xray-item {
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
     }
-    @media (max-width: 820px) {
-      .soft-sidebar { display: none; }
-      .mobile-strip { display: flex; }
-      .soft-topbar { padding: 16px 20px 8px; }
+    .xray-item.is-alert {
+      border-left: 3px solid var(--coral);
+    }
+    .xray-row-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .xray-path {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text-strong);
+    }
+    .xray-status {
+      white-space: nowrap;
+    }
+    .xray-details {
+      color: var(--muted);
+      margin-top: 4px;
+      font-size: 12px;
+    }
+    .xray-meta {
+      color: var(--muted);
+      margin-top: 6px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+    }
+
+    @media (max-width: 860px) {
+      .sidebar { display: none; }
+      .mobile-nav { display: flex; }
+      .mobile-brand { display: inline; }
+      .topbar { padding: 0 16px; }
     }
   `],
 })

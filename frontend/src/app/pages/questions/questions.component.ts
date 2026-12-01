@@ -1,59 +1,52 @@
 import { Component, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { LocalDbService } from '../../services/local-db.service';
 
 @Component({
   selector: 'app-questions',
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    MatCardModule,
-    MatButtonModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatSnackBarModule,
-  ],
+  imports: [CommonModule, FormsModule, MatSnackBarModule],
   template: `
     <div class="page-container">
       <div class="page-header">
         <div>
-          <h1>Curated Question Bank &amp; Flashcards</h1>
-          <p class="subtitle">Supports Open-Ended (Flashcards / Pressure Room) and Single/Multiple Choice (Timed Quiz)</p>
+          <h1>Question Bank &amp; Flashcards</h1>
+          <p class="subtitle">Plain short-answer recall questions and test items across 5 domains</p>
         </div>
+        <span class="m3-pill m3-pill-neutral">{{ filtered().length }} questions</span>
       </div>
 
-      <mat-card class="m3-card" style="padding:16px 20px; margin-bottom:18px;">
-        <div style="display:flex; flex-wrap:wrap; gap:12px;">
-          <mat-form-field appearance="outline" style="flex:1; min-width:220px; margin-bottom:-18px;">
-            <mat-label>Search questions...</mat-label>
-            <input matInput [ngModel]="search()" (ngModelChange)="search.set($event)" />
-          </mat-form-field>
-          <mat-form-field appearance="outline" style="width:200px; margin-bottom:-18px;">
-            <mat-label>Format</mat-label>
-            <mat-select [value]="typeFilter()" (selectionChange)="typeFilter.set($event.value)">
-              <mat-option value="ALL">All Formats</mat-option>
-              <mat-option value="OPEN_ENDED">Open-Ended</mat-option>
-              <mat-option value="SINGLE_CHOICE">Single Choice</mat-option>
-              <mat-option value="MULTIPLE_CHOICE">Multiple Choice</mat-option>
-            </mat-select>
-          </mat-form-field>
-        </div>
-      </mat-card>
+      <!-- Inline Filter Toolbar (no redundant card wrapper) -->
+      <div class="filter-bar">
+        <input
+          type="search"
+          class="saas-input"
+          style="flex:1; min-width:220px;"
+          placeholder="Filter by question or topic..."
+          [ngModel]="search()"
+          (ngModelChange)="search.set($event)"
+        />
+        <select
+          class="saas-input"
+          style="width:190px;"
+          [ngModel]="typeFilter()"
+          (ngModelChange)="typeFilter.set($event)"
+        >
+          <option value="ALL">All Formats</option>
+          <option value="OPEN_ENDED">Open-Ended</option>
+          <option value="SINGLE_CHOICE">Single Choice</option>
+          <option value="MULTIPLE_CHOICE">Multiple Choice</option>
+        </select>
+      </div>
 
-      <div style="display:flex; flex-direction:column; gap:12px;">
+      <!-- Structured Bordered List -->
+      <div class="saas-panel" style="overflow:hidden;">
         @for (q of filtered(); track q.id) {
-          <mat-card class="m3-card" style="padding:20px;">
-            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <div class="q-row">
+            <div class="q-meta">
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                 <span class="m3-pill m3-pill-primary">{{ q.topic }}</span>
                 <span class="m3-pill m3-pill-neutral">
                   {{ q.type === 'OPEN_ENDED' ? 'Open-Ended' : q.type === 'SINGLE_CHOICE' ? 'Single Choice' : 'Multiple Choice' }}
@@ -62,33 +55,71 @@ import { LocalDbService } from '../../services/local-db.service';
               </div>
               <span
                 class="m3-pill"
-                [class]="mastery(q.id) === 'Mastered' ? 'm3-pill m3-pill-success' : mastery(q.id) === 'Studying' ? 'm3-pill m3-pill-warning' : 'm3-pill m3-pill-neutral'"
+                [class]="mastery(q.id) === 'Mastered' ? 'm3-pill-success' : mastery(q.id) === 'Studying' ? 'm3-pill-warning' : 'm3-pill-neutral'"
               >
-                {{ mastery(q.id) === 'Mastered' ? '● Mastered' : mastery(q.id) === 'Studying' ? '◎ Studying' : '○ New' }}
+                {{ mastery(q.id) }}
               </span>
             </div>
 
-            <div style="font-size:15px; font-weight:600; margin-bottom:12px; line-height:1.4;">{{ q.title }}</div>
+            <div class="q-title">{{ q.title }}</div>
 
             @if (q.type === 'OPEN_ENDED') {
               @if (revealed()[q.id]) {
-                <div style="background:var(--surface-subtle); border:1px solid var(--border); border-radius:12px; padding:14px; font-size:13px; line-height:1.5; margin-bottom:12px;">
-                  <strong>Reference Answer:</strong> {{ q.referenceAnswer }}
+                <div class="saas-inset" style="padding:12px 14px; font-size:13px; line-height:1.55; margin-bottom:10px;">
+                  <span class="section-label" style="display:block; margin-bottom:4px;">Reference Answer</span>
+                  {{ q.referenceAnswer }}
                 </div>
-                <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                  <button mat-stroked-button color="warn" (click)="rate(q.id, 'Hard')">● Hard (1d)</button>
-                  <button mat-stroked-button (click)="rate(q.id, 'Medium')">◎ Medium (3d)</button>
-                  <button mat-flat-button color="primary" (click)="rate(q.id, 'Easy')">○ Easy (7d)</button>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                  <span style="font-size:12px; color:var(--muted); margin-right:4px;">Rate recall:</span>
+                  <button type="button" class="btn-danger" style="height:30px; font-size:12px;" (click)="rate(q.id, 'Hard')">Hard (1d)</button>
+                  <button type="button" class="btn-secondary" style="height:30px; font-size:12px;" (click)="rate(q.id, 'Medium')">Medium (3d)</button>
+                  <button type="button" class="btn-primary" style="height:30px; font-size:12px;" (click)="rate(q.id, 'Easy')">Easy (7d)</button>
                 </div>
               } @else {
-                <button mat-stroked-button color="primary" (click)="reveal(q.id)">Reveal Reference Answer</button>
+                <button type="button" class="btn-secondary" style="height:32px; font-size:12.5px;" (click)="reveal(q.id)">
+                  Reveal Reference Answer
+                </button>
               }
             }
-          </mat-card>
+          </div>
+        } @empty {
+          <div style="padding:28px; text-align:center; color:var(--muted); font-size:13px;">
+            No questions match your filter.
+          </div>
         }
       </div>
     </div>
   `,
+  styles: [`
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .q-row {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .q-row:last-child {
+      border-bottom: none;
+    }
+    .q-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .q-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text-strong);
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+  `],
 })
 export class QuestionsComponent {
   readonly search = signal<string>('');
@@ -120,6 +151,6 @@ export class QuestionsComponent {
 
   rate(id: string, rating: 'Hard' | 'Medium' | 'Easy'): void {
     this.db.rateFlashcard(id, rating);
-    this.snack.open(`Saved "${rating}" rating to localStorage`, 'OK', { duration: 2000 });
+    this.snack.open(`Saved "${rating}" rating to Firebase`, 'OK', { duration: 2000 });
   }
 }

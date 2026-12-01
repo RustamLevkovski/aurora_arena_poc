@@ -3,8 +3,6 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { MatCardModule } from '@angular/material/card';
-import { MatButtonModule } from '@angular/material/button';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { API_BASE, LocalDbService } from '../../services/local-db.service';
@@ -17,8 +15,6 @@ import { XrayService } from '../../services/xray.service';
     CommonModule,
     FormsModule,
     RouterLink,
-    MatCardModule,
-    MatButtonModule,
     MatRadioModule,
     MatCheckboxModule,
   ],
@@ -26,35 +22,37 @@ import { XrayService } from '../../services/xray.service';
     <div class="page-container">
       <div class="page-header">
         <div>
-          <h1>Timed Quiz Mode (Test Format)</h1>
-          <p class="subtitle">Single Choice (Radio) &amp; Multiple Choice (Checkbox) · Deterministic Server-Side Grading</p>
+          <h1>Timed Quiz Mode</h1>
+          <p class="subtitle">Single choice and multiple choice assessment with instant deterministic grading</p>
         </div>
         <div style="display:flex; gap:10px; align-items:center;">
-          <span class="m3-pill m3-pill-primary mono">⏱ 04:12 remaining</span>
+          <span class="m3-pill m3-pill-primary mono">04:12 remaining</span>
           @if (gradeResult()) {
-            <button mat-stroked-button (click)="resetQuiz()">Retake Test</button>
+            <button type="button" class="btn-secondary" (click)="resetQuiz()">Retake Test</button>
           }
         </div>
       </div>
 
       @if (!gradeResult()) {
-        <div style="display:flex; flex-direction:column; gap:16px; max-width:820px; margin:0 auto;">
+        <div style="max-width:820px; display:flex; flex-direction:column; gap:16px;">
           @for (q of quizQuestions(); track q.id; let i = $index) {
-            <mat-card class="m3-card-elevated" style="padding:24px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <span class="m3-pill" [class]="q.type === 'SINGLE_CHOICE' ? 'm3-pill m3-pill-primary' : 'm3-pill m3-pill-warning'">
-                  {{ q.type === 'SINGLE_CHOICE' ? 'Single Choice · Pick 1' : 'Multiple Choice · Select all that apply' }}
+            <section class="saas-panel" style="padding:20px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+                <span class="m3-pill" [class]="q.type === 'SINGLE_CHOICE' ? 'm3-pill-primary' : 'm3-pill-warning'">
+                  {{ q.type === 'SINGLE_CHOICE' ? 'Single Choice' : 'Multiple Choice' }}
                 </span>
                 <span class="m3-pill m3-pill-neutral">{{ q.topic }} · {{ q.difficulty }}</span>
               </div>
 
-              <h3 style="margin:0 0 14px; font-size:16px; font-weight:600;">{{ i + 1 }}. {{ q.title }}</h3>
+              <h2 style="margin:0 0 14px; font-size:15px; font-weight:600; color:var(--text-strong); line-height:1.45;">
+                {{ i + 1 }}. {{ q.title }}
+              </h2>
 
               @if (q.type === 'SINGLE_CHOICE') {
                 <mat-radio-group
                   [ngModel]="singleSelections()[q.id]"
                   (ngModelChange)="setSingle(q.id, $event)"
-                  style="display:flex; flex-direction:column; gap:10px;"
+                  style="display:flex; flex-direction:column; gap:8px;"
                 >
                   @for (opt of q.options || []; track opt.id) {
                     <label class="option-card" [class.selected]="singleSelections()[q.id] === opt.id">
@@ -65,7 +63,7 @@ import { XrayService } from '../../services/xray.service';
                   }
                 </mat-radio-group>
               } @else {
-                <div style="display:flex; flex-direction:column; gap:10px;">
+                <div style="display:flex; flex-direction:column; gap:8px;">
                   @for (opt of q.options || []; track opt.id) {
                     <label class="option-card" [class.selected]="isMultiChecked(q.id, opt.id)">
                       <mat-checkbox
@@ -78,50 +76,54 @@ import { XrayService } from '../../services/xray.service';
                   }
                 </div>
               }
-            </mat-card>
+            </section>
           }
 
-          <div style="display:flex; justify-content:flex-end;">
-            <button mat-flat-button color="primary" (click)="submitQuiz()" style="padding:0 24px; height:42px;">
+          <div style="display:flex; justify-content:flex-end; padding-top:4px;">
+            <button type="button" class="btn-primary" (click)="submitQuiz()">
               Submit Test &amp; Grade
             </button>
           </div>
         </div>
       } @else {
-        <div style="max-width:820px; margin:0 auto; display:flex; flex-direction:column; gap:14px;">
-          <mat-card class="m3-card-elevated" style="padding:24px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px;">
+        <div style="max-width:820px; display:flex; flex-direction:column; gap:16px;">
+          <div class="saas-panel" style="padding:20px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px;">
             <div style="display:flex; align-items:center; gap:16px;">
-              <div style="width:68px; height:68px; border-radius:50%; border:4px solid var(--success); color:var(--success); display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:700;">
+              <div style="font-size:32px; font-weight:700; color:var(--emerald); line-height:1;">
                 {{ gradeResult().percentage }}%
               </div>
               <div>
-                <h2 style="margin:0 0 4px; font-size:17px;">Quiz Graded ({{ gradeResult().totalScore }} / {{ gradeResult().maxScore }})</h2>
-                <p class="subtitle">Persisted to localStorage · Readiness Dashboard updated</p>
+                <h2 style="margin:0 0 2px; font-size:16px; color:var(--text-strong);">
+                  Quiz Graded ({{ gradeResult().totalScore }} / {{ gradeResult().maxScore }})
+                </h2>
+                <p class="subtitle">Synced to Cloud Firestore · Readiness updated</p>
               </div>
             </div>
-            <div style="display:flex; gap:10px;">
-              <button mat-stroked-button (click)="resetQuiz()">Retake Test</button>
-              <a mat-flat-button color="primary" routerLink="/dashboard">Dashboard</a>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn-secondary" (click)="resetQuiz()">Retake Test</button>
+              <a routerLink="/dashboard" class="btn-primary">Back to Dashboard</a>
             </div>
-          </mat-card>
+          </div>
 
-          @for (item of gradeResult().results; track item.questionId) {
-            <mat-card class="m3-card" style="padding:20px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:8px;">
-                <strong style="font-size:14px;">{{ item.title }}</strong>
-                <span [class]="item.isExact ? 'kw-hit' : 'kw-miss'">
-                  {{ item.isExact ? '● Correct (+1)' : 'Score: ' + item.score }}
-                </span>
+          <div class="saas-panel" style="overflow:hidden;">
+            @for (item of gradeResult().results; track item.questionId) {
+              <div style="padding:18px 20px; border-bottom:1px solid var(--border);">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:6px;">
+                  <strong style="font-size:14px; color:var(--text-strong);">{{ item.title }}</strong>
+                  <span [class]="item.isExact ? 'kw-hit' : 'kw-miss'">
+                    {{ item.isExact ? 'Correct (+1)' : 'Score: ' + item.score }}
+                  </span>
+                </div>
+                <div style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">
+                  Your selection: <strong style="color:var(--text);">{{ item.selectedOptionIds.join(', ') || 'None' }}</strong> ·
+                  Correct: <strong style="color:var(--emerald);">{{ item.correctOptionIds.join(', ') }}</strong>
+                </div>
+                <div class="saas-inset" style="padding:10px 12px; font-size:12.5px; line-height:1.5;">
+                  <strong>Explanation:</strong> {{ item.explanation }}
+                </div>
               </div>
-              <div style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">
-                Your Selection: <strong>{{ item.selectedOptionIds.join(', ') || 'None' }}</strong> ·
-                Correct: <strong>{{ item.correctOptionIds.join(', ') }}</strong>
-              </div>
-              <div style="font-size:13px; background:var(--surface-subtle); border:1px solid var(--border); padding:12px 14px; border-radius:10px; line-height:1.5;">
-                <strong>Explanation:</strong> {{ item.explanation }}
-              </div>
-            </mat-card>
-          }
+            }
+          </div>
         </div>
       }
     </div>
@@ -177,7 +179,6 @@ export class QuizComponent {
       .subscribe({
         next: (res) => this.applyGradeResult(res),
         error: () => {
-          // Client-side deterministic grading fallback for GitHub Pages
           const results = answers.map((ans) => {
             const q = this.quizQuestions().find((item) => item.id === ans.questionId);
             const correct = [...(q?.correctOptionIds || [])].sort();
@@ -226,7 +227,7 @@ export class QuizComponent {
     this.gradeResult.set(res);
     this.db.saveQuizAttempt({
       id: `qa_${Date.now()}`,
-      topic: 'Security',
+      topic: 'JS Core',
       percentage: res.percentage,
       totalScore: res.totalScore,
       maxScore: res.maxScore,

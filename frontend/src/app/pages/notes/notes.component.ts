@@ -23,42 +23,40 @@ const STORAGE_PREFIX = 'aurora_study_notes_v2_';
     <div class="page-container">
       <div class="page-header">
         <div>
-          <div class="font-hand" style="font-size:18px; color:var(--brown);">Digital Notebook &amp; Sticky Notes · Saved in localStorage</div>
           <h1>Personal Notes</h1>
+          <p class="subtitle">Private study notes synced per user in Cloud Firestore</p>
         </div>
-        <button class="btn-ink" (click)="showComposer.set(!showComposer())">
+        <button type="button" class="btn-primary" (click)="showComposer.set(!showComposer())">
           {{ showComposer() ? 'Close Composer' : '+ New Note' }}
         </button>
       </div>
 
       @if (showComposer()) {
-        <div class="paper-card" style="padding:20px; margin-bottom:20px;">
-          <div class="font-hand" style="font-size:18px; font-weight:700; margin-bottom:10px;">✎ Write a New Study Note</div>
-          <div style="display:grid; grid-template-columns:1fr 160px 140px; gap:10px; margin-bottom:10px;">
-            <input [(ngModel)]="draftTitle" placeholder="Note title..." class="note-input" />
-            <select [(ngModel)]="draftTag" class="note-input">
+        <section class="saas-panel" style="padding:18px 20px; margin-bottom:20px;">
+          <div style="font-size:14px; font-weight:600; color:var(--text-strong); margin-bottom:12px;">New Study Note</div>
+          <div style="display:grid; grid-template-columns:1fr 160px; gap:10px; margin-bottom:10px;">
+            <input [(ngModel)]="draftTitle" placeholder="Note title..." class="saas-input" />
+            <select [(ngModel)]="draftTag" class="saas-input">
               <option value="angular">#angular</option>
               <option value="rxjs">#rxjs</option>
               <option value="architecture">#architecture</option>
               <option value="interview-tips">#interview-tips</option>
             </select>
-            <select [(ngModel)]="draftStyle" class="note-input">
-              <option value="paper">Notebook Page</option>
-              <option value="sticky">Sticky Note</option>
-            </select>
           </div>
-          <textarea [(ngModel)]="draftBody" rows="3" placeholder="Key takeaway or interview tip..." class="note-input" style="width:100%; box-sizing:border-box; margin-bottom:10px;"></textarea>
-          <div style="display:flex; justify-content:flex-end;">
-            <button class="btn-ink" (click)="saveNote()">Save to Notebook</button>
+          <textarea [(ngModel)]="draftBody" rows="3" placeholder="Key takeaway or interview tip..." class="saas-input" style="margin-bottom:10px;"></textarea>
+          <div style="display:flex; justify-content:flex-end; gap:8px;">
+            <button type="button" class="btn-secondary" (click)="showComposer.set(false)">Cancel</button>
+            <button type="button" class="btn-primary" (click)="saveNote()">Save Note</button>
           </div>
-        </div>
+        </section>
       }
 
-      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px;">
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px;">
         @for (tag of tags; track tag) {
           <button
+            type="button"
             (click)="selectedTag.set(tag)"
-            class="tag-btn"
+            class="tag-tab"
             [class.active]="selectedTag() === tag"
           >
             #{{ tag }}
@@ -68,20 +66,20 @@ const STORAGE_PREFIX = 'aurora_study_notes_v2_';
 
       <div class="notes-grid">
         @for (n of filteredNotes(); track n.id) {
-          <article [class]="n.style === 'sticky' ? 'sticky-note note-card tilted' : 'paper-card bg-ruled-paper note-card'">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-              <span class="mono" style="font-size:11.5px; padding:2px 8px; border-radius:5px; background:rgba(255,253,247,0.85); border:1px solid var(--border);">#{{ n.tag }}</span>
-              <span class="font-hand" style="font-size:15px; color:var(--brown);">{{ n.date }}</span>
+          <article class="saas-panel" style="padding:18px 20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span class="m3-pill m3-pill-primary mono">#{{ n.tag }}</span>
+              <span style="font-size:12px; color:var(--muted);">{{ n.date }}</span>
             </div>
-            <h3 style="margin:0 0 8px; font-size:16px; font-weight:700;">{{ n.title }}</h3>
-            <p style="margin:0; font-size:13px; line-height:1.6;">{{ n.body }}</p>
+            <h3 style="margin:0 0 6px; font-size:15px; font-weight:600; color:var(--text-strong);">{{ n.title }}</h3>
+            <p style="margin:0; font-size:13px; color:var(--text); line-height:1.55;">{{ n.body }}</p>
             @if (n.code) {
               <pre class="chalk-code" style="margin:12px 0 0;">{{ n.code }}</pre>
             }
           </article>
         } @empty {
-          <div class="neu-in" style="grid-column:1 / -1; padding:28px; text-align:center; color:var(--muted); font-size:13.5px;">
-            No personal notes yet. Click <strong style="color:var(--cyan);">+ New Note</strong> above to save your first study note to Cloud Firestore.
+          <div class="saas-inset" style="grid-column:1 / -1; padding:28px; text-align:center; color:var(--muted); font-size:13px;">
+            No personal notes yet. Click <strong style="color:var(--text);">+ New Note</strong> to save your first note to Cloud Firestore.
           </div>
         }
       </div>
@@ -91,37 +89,28 @@ const STORAGE_PREFIX = 'aurora_study_notes_v2_';
     .notes-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-      gap: 20px;
+      gap: 16px;
     }
-    .note-card {
-      padding: 22px;
-    }
-    .tilted {
-      transform: rotate(-0.8deg);
-    }
-    .tag-btn {
-      padding: 6px 14px;
-      border-radius: 999px;
-      border: 1.5px solid rgba(128, 107, 88, 0.4);
-      background: var(--paper);
-      color: var(--charcoal);
+    .tag-tab {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
     }
-    .tag-btn.active {
-      background: var(--charcoal);
-      color: var(--paper);
-      border-color: var(--charcoal);
+    .tag-tab:hover {
+      color: var(--text);
+      background: var(--bg-hover);
     }
-    .note-input {
-      padding: 9px 12px;
-      border-radius: 8px;
-      border: 1.5px solid rgba(128, 107, 88, 0.45);
-      background: var(--cream);
-      color: var(--charcoal);
-      font-family: inherit;
-      font-size: 13px;
+    .tag-tab.active {
+      background: var(--primary-soft);
+      border-color: rgba(44, 211, 225, 0.3);
+      color: var(--cyan);
     }
   `],
 })
@@ -132,7 +121,6 @@ export class NotesComponent {
 
   draftTitle = '';
   draftTag = 'angular';
-  draftStyle: 'paper' | 'sticky' = 'sticky';
   draftBody = '';
 
   readonly notes = signal<StudyNote[]>([]);
@@ -164,7 +152,7 @@ export class NotesComponent {
     const next: StudyNote = {
       id: Date.now(),
       tag: this.draftTag,
-      style: this.draftStyle,
+      style: 'paper',
       title: this.draftTitle.trim(),
       date: 'Just now',
       body: this.draftBody.trim(),

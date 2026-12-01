@@ -1,14 +1,8 @@
 import { Component, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSelectModule } from '@angular/material/select';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatDividerModule } from '@angular/material/divider';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { LocalDbService } from '../../services/local-db.service';
 import { GroqSttService } from '../../services/groq-stt.service';
@@ -21,383 +15,356 @@ import { Question } from '../../models/aurora.models';
   imports: [
     CommonModule,
     FormsModule,
-    MatCardModule,
-    MatButtonModule,
     MatIconModule,
-    MatSelectModule,
-    MatFormFieldModule,
-    MatInputModule,
     MatProgressBarModule,
-    MatDividerModule,
     MatSnackBarModule,
   ],
   template: `
     <div class="page-container">
       <div class="page-header">
         <div>
-          <h1>The Pressure Room — Voice Mock Interviewer</h1>
+          <h1>The Pressure Room</h1>
           <p class="subtitle">
-            Topic: {{ activeQuestion()?.topic }} · Round {{ round() }} of 2 · POST SSE (fetch ReadableStream) + OWASP LLM Guardrails
+            Voice &amp; text mock interviewer · Groq Whisper STT (English) + AI rubric grading out of 10
           </p>
         </div>
-        <div style="display:flex; gap:8px; align-items:center;">
-          <button mat-stroked-button (click)="toggleKeyboardMode()">
-            {{ keyboardOnly() ? 'Switch to Voice Mode' : 'Switch to Keyboard Mode' }}
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button type="button" class="btn-secondary" (click)="toggleKeyboardMode()">
+            {{ keyboardOnly() ? 'Voice Mode' : 'Keyboard Only' }}
           </button>
-          <button mat-stroked-button (click)="resetRound()">New Round</button>
+          <button type="button" class="btn-secondary" (click)="resetRound()">Reset Round</button>
         </div>
       </div>
 
-      <!-- Question Selector + Quick Samples Bar -->
-      <mat-card class="m3-card" style="padding: 16px 20px; margin-bottom: 20px;">
-        <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:center; justify-content:space-between;">
-          <mat-form-field appearance="outline" style="flex:1; min-width:280px; margin-bottom:-18px;">
-            <mat-label>Interview Question (Open-Ended)</mat-label>
-            <mat-select [value]="selectedQuestionId()" (selectionChange)="onSelectQuestion($event.value)">
+      <!-- Compact Question & Sample Toolbar -->
+      <div class="pr-toolbar">
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; flex:1; min-width:260px;">
+          @if (!useCustomQuestion()) {
+            <select
+              class="saas-input"
+              style="flex:1; min-width:240px;"
+              [ngModel]="selectedQuestionId()"
+              (ngModelChange)="onSelectQuestion($event)"
+            >
               @for (q of openQuestions(); track q.id) {
-                <mat-option [value]="q.id">
-                  [{{ q.topic }} · {{ q.difficulty }}] {{ q.title }}
-                </mat-option>
+                <option [value]="q.id">[{{ q.topic }} · {{ q.difficulty }}] {{ q.title }}</option>
               }
-            </mat-select>
-          </mat-form-field>
-
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button mat-stroked-button (click)="useCustomQuestion.set(!useCustomQuestion())">
-              {{ useCustomQuestion() ? 'Use Question Bank' : 'Ask Custom Question' }}
-            </button>
-            <button mat-stroked-button (click)="fillSample('partial')">Sample Partial</button>
-            <button mat-stroked-button color="primary" (click)="fillSample('strong')">Sample Strong</button>
-            <button mat-stroked-button color="warn" (click)="fillSample('injection')">Test Prompt Injection</button>
-          </div>
-        </div>
-
-        @if (useCustomQuestion()) {
-          <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+            </select>
+          } @else {
             <input
               type="text"
+              class="saas-input"
+              style="flex:1; min-width:240px;"
               [ngModel]="customQuestionText()"
               (ngModelChange)="customQuestionText.set($event)"
-              placeholder="e.g. What is JavaScript?"
-              style="flex:1; min-width:240px; padding:10px 14px; border-radius:12px; border:1px solid var(--border); background:var(--base); color:#FFFFFF; font-size:13.5px;"
+              placeholder="Enter any interview question (e.g. What is JavaScript?)"
             />
-          </div>
-        }
-      </mat-card>
+          }
+          <button type="button" class="btn-secondary" (click)="useCustomQuestion.set(!useCustomQuestion())">
+            {{ useCustomQuestion() ? 'Question Bank' : 'Custom Question' }}
+          </button>
+        </div>
 
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-ghost" (click)="fillSample('partial')">Sample Short</button>
+          <button type="button" class="btn-ghost" (click)="fillSample('strong')">Sample Strong</button>
+          <button type="button" class="btn-ghost" style="color:var(--coral);" (click)="fillSample('injection')">Test Injection</button>
+        </div>
+      </div>
+
+      <!-- Main 2-Column Split Workspace -->
       <div class="pr-grid">
-        <!-- LEFT PANEL: INTERVIEWER + CIRCULAR MIC FAB + TRANSCRIPT -->
-        <mat-card class="m3-card-elevated" style="padding: 26px; display:flex; flex-direction:column; justify-content:space-between; gap:18px;">
+        <!-- LEFT: Question + Voice/Text Input -->
+        <section class="saas-panel" style="padding:22px; display:flex; flex-direction:column; gap:18px;">
           <div>
-            <div style="display:flex; gap:8px; align-items:center; margin-bottom:12px;">
-              <span class="m3-pill m3-pill-primary">AI Interviewer · {{ useCustomQuestion() ? 'Custom' : 'Open-Ended' }}</span>
-              <span class="m3-pill m3-pill-neutral">Round {{ round() }} of 2</span>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+              <div style="display:flex; gap:6px; align-items:center;">
+                <span class="m3-pill m3-pill-primary">{{ useCustomQuestion() ? 'Custom' : (activeQuestion()?.topic || 'JS Core') }}</span>
+                <span class="m3-pill m3-pill-neutral">Round {{ round() }} / 2</span>
+              </div>
+              <span class="m3-pill m3-pill-neutral">STT: English (en)</span>
             </div>
-            <h2 style="margin: 0; font-size: 17px; font-weight: 600; line-height: 1.45;">
-              "{{ activePromptText() }}"
+            <h2 style="margin:0; font-size:16px; font-weight:600; color:var(--text-strong); line-height:1.45;">
+              {{ activePromptText() }}
             </h2>
           </div>
 
-          @if (!keyboardOnly()) {
-            <div style="display:flex; flex-direction:column; align-items:center; gap:12px; padding:10px 0;">
-              <!-- Groq API Key Configuration (Free Tier, shared for Voice STT + AI Evaluation) -->
-              @if (!groq.hasApiKey() || editingKey()) {
-                <div class="neu-in" style="width:100%; padding:14px; box-sizing:border-box;">
-                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                    <span class="section-label">Groq API Key (Voice STT + AI Evaluation)</span>
-                    <a href="https://console.groq.com/keys" target="_blank" rel="noopener" style="font-size:11.5px; color:var(--cyan); text-decoration:none; font-weight:700;">
-                      Get Free Key ↗
-                    </a>
-                  </div>
-                  <div style="display:flex; gap:8px;">
-                    <input
-                      type="password"
-                      [ngModel]="keyDraft()"
-                      (ngModelChange)="keyDraft.set($event)"
-                      placeholder="Paste gsk_... key (powers both Voice & AI Grading)"
-                      style="flex:1; padding:9px 12px; border-radius:10px; border:1px solid var(--border); background:var(--base); color:#FFFFFF; font-size:12.5px;"
-                    />
-                    <button type="button" class="btn-ink" style="padding:8px 14px;" (click)="saveGroqKey()">
-                      Save
-                    </button>
-                  </div>
-                </div>
-              } @else {
-                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:center;">
-                  <span class="m3-pill m3-pill-success">Groq AI Ready (Whisper v3 + Llama 3.3 70B)</span>
-                  @if (groq.lastLatencyMs() !== null) {
-                    <span class="m3-pill m3-pill-primary mono">{{ groq.lastLatencyMs() }}ms</span>
-                  }
-                  <button
-                    type="button"
-                    (click)="startEditKey()"
-                    style="background:none; border:none; color:var(--muted); font-size:11.5px; cursor:pointer; text-decoration:underline;"
-                  >
-                    Change Key
-                  </button>
-                </div>
-              }
+          <!-- Shared Groq API Key Bar -->
+          @if (!groq.hasApiKey() || editingKey()) {
+            <div class="saas-inset" style="padding:12px 14px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <label class="saas-label" style="margin:0;">Groq API Key (Voice STT + AI Evaluation)</label>
+                <a href="https://console.groq.com/keys" target="_blank" rel="noopener" style="font-size:12px; font-weight:600; text-decoration:none;">
+                  Get Free Key ↗
+                </a>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <input
+                  type="password"
+                  class="saas-input"
+                  [ngModel]="keyDraft()"
+                  (ngModelChange)="keyDraft.set($event)"
+                  placeholder="Paste gsk_... key (saved in browser localStorage)"
+                />
+                <button type="button" class="btn-primary" (click)="saveGroqKey()">Save</button>
+              </div>
+            </div>
+          } @else {
+            <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; border-radius:6px; background:var(--bg-sidebar); border:1px solid var(--border); gap:8px; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="m3-pill m3-pill-success">Groq AI Ready</span>
+                <span style="font-size:12px; color:var(--muted);">Whisper v3 Turbo + Auto LLM</span>
+                @if (groq.lastLatencyMs() !== null) {
+                  <span class="mono" style="font-size:11.5px; color:var(--cyan);">{{ groq.lastLatencyMs() }}ms</span>
+                }
+              </div>
+              <button type="button" class="btn-ghost" style="height:26px; font-size:12px;" (click)="startEditKey()">
+                Change Key
+              </button>
+            </div>
+          }
 
+          @if (!keyboardOnly()) {
+            <div class="voice-controls">
               <button
                 type="button"
                 (click)="toggleGroqRecord()"
                 [disabled]="groq.isTranscribing() || !groq.hasApiKey()"
-                class="mic-circle"
-                [class.mic-pulse]="groq.isRecording()"
-                [style.opacity]="!groq.hasApiKey() ? '0.45' : '1'"
+                [class]="groq.isRecording() ? 'btn-danger' : 'btn-primary'"
+                style="height:40px; padding:0 18px;"
               >
-                <mat-icon style="font-size:28px; width:28px; height:28px;">
+                <mat-icon style="font-size:18px; width:18px; height:18px;">
                   {{ groq.isRecording() ? 'stop' : groq.isTranscribing() ? 'hourglass_top' : 'mic' }}
                 </mat-icon>
                 <span>
-                  {{ groq.isRecording() ? formatSeconds(groq.recordingSeconds()) : groq.isTranscribing() ? 'GROQ AI...' : 'RECORD VOICE' }}
+                  {{ groq.isRecording() ? formatSeconds(groq.recordingSeconds()) : groq.isTranscribing() ? 'Transcribing…' : 'Record Voice Answer' }}
                 </span>
               </button>
-
-              <div style="font-size:12px; color:var(--muted); text-align:center;">
-                Groq Cloud STT (<span class="mono">whisper-large-v3-turbo</span>) · Click to record, click again to transcribe
-              </div>
-
-              @if (groq.isTranscribing()) {
-                <div style="width:100%;">
-                  <div style="font-size:11.5px; color:var(--cyan); margin-bottom:4px; text-align:center;">
-                    Transcribing with Groq Whisper v3 Turbo…
-                  </div>
-                  <mat-progress-bar mode="indeterminate"></mat-progress-bar>
-                </div>
-              }
-
-              @if (groq.error()) {
-                <div style="font-size:12px; color:var(--error); background:var(--error-soft); padding:8px 12px; border-radius:10px; width:100%; box-sizing:border-box;">
-                  {{ groq.error() }}
-                </div>
-              }
+              <span style="font-size:12px; color:var(--muted);">
+                Click to start recording, click again to transcribe via Groq Whisper.
+              </span>
             </div>
+
+            @if (groq.isTranscribing()) {
+              <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+            }
+
+            @if (groq.error()) {
+              <div class="alert-error">{{ groq.error() }}</div>
+            }
           }
 
           <div>
-            <mat-form-field appearance="outline" style="width:100%;">
-              <mat-label>Live Editable Transcript (XML-sandboxed, max 2,000 chars)</mat-label>
-              <textarea
-                matInput
-                rows="4"
-                [ngModel]="transcript()"
-                (ngModelChange)="transcript.set($event)"
-                placeholder="Hold the mic button to speak, or type your technical answer here..."
-              ></textarea>
-              <mat-hint align="end">{{ transcript().length }} / 2000</mat-hint>
-            </mat-form-field>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <label class="saas-label" style="margin:0;">Candidate Answer (Editable)</label>
+              <span class="mono" style="font-size:11.5px; color:var(--muted);">{{ transcript().length }} / 2000</span>
+            </div>
+            <textarea
+              class="saas-input"
+              rows="5"
+              [ngModel]="transcript()"
+              (ngModelChange)="transcript.set($event)"
+              placeholder="Record your answer or type a concise 1–3 sentence response..."
+              style="resize:vertical; line-height:1.5;"
+            ></textarea>
 
-            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:6px;">
-              <button mat-stroked-button (click)="transcript.set('')">Clear</button>
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+              <button type="button" class="btn-secondary" (click)="transcript.set('')">Clear</button>
               <button
-                mat-flat-button
-                color="primary"
+                type="button"
+                class="btn-primary"
                 [disabled]="isStreaming() || !transcript().trim()"
                 (click)="submitAnswer()"
               >
-                {{ isStreaming() ? 'Streaming SSE...' : 'Send Answer (POST SSE)' }}
+                {{ isStreaming() ? 'Evaluating…' : 'Evaluate Answer' }}
               </button>
             </div>
           </div>
-        </mat-card>
+        </section>
 
-        <!-- RIGHT PANEL: LIVE RUBRIC + FOLLOW-UP -->
+        <!-- RIGHT: AI Evaluation & Rubric -->
         <div style="display:flex; flex-direction:column; gap:16px;">
-          <mat-card class="m3-card-elevated" style="padding: 26px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-              <span class="section-label">Live Rubric (Typed SSE Events)</span>
+          <section class="saas-panel" style="padding:22px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:14px;">
+              <h2 style="margin:0; font-size:15px; font-weight:600; color:var(--text-strong);">AI Evaluation</h2>
               @if (streamMeta()) {
-                <span class="m3-pill m3-pill-success mono" style="font-size:11.5px;">
-                  ● {{ streamMeta() }}
-                </span>
+                <span class="mono" style="font-size:11.5px; color:var(--muted);">{{ streamMeta() }}</span>
               }
             </div>
 
             @if (isStreaming()) {
-              <mat-progress-bar mode="indeterminate" style="margin-bottom:16px; border-radius:99px;"></mat-progress-bar>
+              <mat-progress-bar mode="indeterminate" style="margin-bottom:14px;"></mat-progress-bar>
             }
 
             @if (errorMsg()) {
-              <div style="color:var(--error); background:var(--error-soft); padding:12px; border-radius:12px; font-size:12.5px; margin-bottom:14px;">
-                {{ errorMsg() }}
-              </div>
+              <div class="alert-error" style="margin-bottom:14px;">{{ errorMsg() }}</div>
             }
 
             @if (promptInjectionAlert()) {
-              <div style="color:var(--error); background:var(--error-soft); border:1px solid var(--error); padding:10px 12px; border-radius:12px; font-size:12px; margin-bottom:14px;">
-                <strong>OWASP LLM Guardrail:</strong> Prompt-injection attempt neutralized &amp; logged to X-Ray Mode.
+              <div class="alert-error" style="margin-bottom:14px;">
+                <strong>OWASP LLM Guardrail:</strong> Prompt-injection attempt neutralized &amp; logged to X-Ray.
               </div>
             }
 
-            <div class="feedback-box">
-              @if (streamedFeedback()) {
-                {{ streamedFeedback() }}
-              } @else {
-                <span style="color:var(--muted);">Submit an answer to stream real-time rubric evaluation from the NestJS backend.</span>
-              }
-            </div>
-
             @if (rubric()) {
-              <!-- Prominent AI Score / 10 Banner -->
-              <div class="neu-in" style="padding:16px 18px; margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:14px;">
+              <div class="score-banner">
                 <div>
-                  <div class="section-label">AI Evaluation Score</div>
-                  <div style="font-size:12px; color:var(--muted); margin-top:4px;">
-                    Engine: <strong style="color:var(--text);">{{ rubric()!.evaluatorMode === 'GROQ_AI' ? 'Groq AI (' + (rubric()!.modelName || 'LLM') + ')' : rubric()!.evaluatorMode === 'BACKEND_SSE' ? 'Backend AI SSE' : 'Local Fallback' }}</strong>
+                  <div class="section-label">Overall Score</div>
+                  <div style="font-size:12px; color:var(--muted); margin-top:2px;">
+                    {{ rubric()!.evaluatorMode === 'GROQ_AI' ? 'Groq AI (' + (rubric()!.modelName || 'LLM') + ')' : rubric()!.evaluatorMode === 'BACKEND_SSE' ? 'Backend SSE' : 'Local Fallback' }}
                   </div>
                 </div>
                 <div style="display:flex; align-items:baseline; gap:4px;">
                   <span
-                    style="font-size:36px; font-weight:800; line-height:1;"
+                    style="font-size:32px; font-weight:700; line-height:1;"
                     [style.color]="rubric()!.scoreOutOf10 >= 8 ? 'var(--emerald)' : rubric()!.scoreOutOf10 >= 5 ? 'var(--amber)' : 'var(--coral)'"
                   >
                     {{ rubric()!.scoreOutOf10 }}
                   </span>
-                  <span style="font-size:16px; font-weight:700; color:var(--muted);">/ 10</span>
-                </div>
-              </div>
-
-              <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
-                <div class="rubric-row">
-                  <span>Technical Accuracy</span>
-                  <span class="dots">{{ dots(rubric()!.accuracy) }} <strong>{{ rubric()!.accuracy }} / 5</strong></span>
-                </div>
-                <div class="rubric-row">
-                  <span>Architectural Depth</span>
-                  <span class="dots">{{ dots(rubric()!.depth) }} <strong>{{ rubric()!.depth }} / 5</strong></span>
-                </div>
-                <div class="rubric-row">
-                  <span>Communication Clarity</span>
-                  <span class="dots">{{ dots(rubric()!.clarity) }} <strong>{{ rubric()!.clarity }} / 5</strong></span>
-                </div>
-              </div>
-
-              <div style="padding-top:14px; border-top:1px solid var(--border); display:flex; flex-direction:column; gap:10px; font-size:12px;">
-                <div>
-                  <strong style="display:block; margin-bottom:6px;">Key Concepts (AI Extracted)</strong>
-                  <div style="display:flex; flex-wrap:wrap; gap:6px;">
-                    @for (kw of rubric()!.missedKeywords; track kw) {
-                      <span class="kw-miss">○ {{ kw }}</span>
-                    }
-                    @for (kw of rubric()!.matchedKeywords; track kw) {
-                      <span class="kw-hit">✓ {{ kw }}</span>
-                    }
-                  </div>
-                </div>
-
-                <div style="padding:10px 14px; border-radius:12px; background:var(--surface-subtle); border:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
-                  <span>Round Score · <strong>{{ activeQuestion()?.topic || 'JS Core' }}</strong></span>
-                  <strong style="color:var(--success);">{{ rubric()!.scoreOutOf10 }}/10 ({{ rubric()!.overallPercent }}% · Synced to Firebase)</strong>
+                  <span style="font-size:15px; font-weight:600; color:var(--muted);">/ 10</span>
                 </div>
               </div>
             }
-          </mat-card>
+
+            <div class="saas-inset" style="padding:14px; min-height:64px; font-size:13.5px; line-height:1.55; margin-bottom:16px;">
+              @if (streamedFeedback()) {
+                {{ streamedFeedback() }}
+              } @else {
+                <span style="color:var(--muted);">Submit an answer to receive an AI evaluation score (/10), rubric breakdown, and follow-up question.</span>
+              }
+            </div>
+
+            @if (rubric()) {
+              <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:16px;">
+                <div class="rubric-row">
+                  <span>Technical Accuracy</span>
+                  <span class="mono" style="font-weight:600;">{{ rubric()!.accuracy }} / 5</span>
+                </div>
+                <div class="rubric-row">
+                  <span>Architectural Depth</span>
+                  <span class="mono" style="font-weight:600;">{{ rubric()!.depth }} / 5</span>
+                </div>
+                <div class="rubric-row">
+                  <span>Communication Clarity</span>
+                  <span class="mono" style="font-weight:600;">{{ rubric()!.clarity }} / 5</span>
+                </div>
+              </div>
+
+              @if (rubric()!.matchedKeywords.length > 0 || rubric()!.missedKeywords.length > 0) {
+                <div style="padding-top:12px; border-top:1px solid var(--border);">
+                  <div class="section-label" style="margin-bottom:8px;">Key Concepts</div>
+                  <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                    @for (kw of rubric()!.matchedKeywords; track kw) {
+                      <span class="kw-hit">✓ {{ kw }}</span>
+                    }
+                    @for (kw of rubric()!.missedKeywords; track kw) {
+                      <span class="kw-miss">○ {{ kw }}</span>
+                    }
+                  </div>
+                </div>
+              }
+            }
+          </section>
 
           @if (followUpQuestion()) {
-            <mat-card class="m3-card" style="padding: 20px; border-left: 4px solid var(--primary) !important;">
-              <div class="section-label" style="color:var(--primary); margin-bottom:6px;">
-                Dynamic Follow-Up (Round 2 of 2)
+            <section class="saas-panel" style="padding:18px 20px; border-left:3px solid var(--cyan) !important;">
+              <div class="section-label" style="color:var(--cyan) !important; margin-bottom:6px;">
+                Follow-Up Question (Round 2)
               </div>
-              <p style="margin:0 0 14px; font-size:14.5px; font-weight:500; line-height:1.45;">
-                "{{ followUpQuestion() }}"
+              <p style="margin:0 0 12px; font-size:14px; font-weight:500; color:var(--text-strong); line-height:1.45;">
+                {{ followUpQuestion() }}
               </p>
               @if (round() === 1) {
-                <button mat-flat-button color="primary" (click)="startFollowUpRound()">
-                  Answer Follow-Up (Round 2) →
+                <button type="button" class="btn-secondary" (click)="startFollowUpRound()">
+                  Answer Follow-Up →
                 </button>
               }
-            </mat-card>
+            </section>
           }
         </div>
       </div>
 
       @if (db.pressureSessions().length > 0) {
-        <mat-card class="m3-card" style="padding: 20px; margin-top: 22px;">
-          <div class="section-label" style="margin-bottom:12px;">Recent Pressure Room History (localStorage DB)</div>
-          <div style="display:flex; flex-direction:column; gap:8px;">
-            @for (s of db.pressureSessions().slice(0, 5); track s.id) {
-              <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:10px 14px; border:1px solid var(--border); border-radius:12px; background:var(--surface-subtle); font-size:12.5px;">
-                <div>
-                  <span class="m3-pill m3-pill-primary" style="margin-right:8px;">{{ s.topic }} · R{{ s.round }}</span>
-                  <span>{{ s.questionTitle }}</span>
-                </div>
-                <div style="display:flex; gap:10px; align-items:center;">
-                  <span class="kw-hit">{{ s.overallPercent }}%</span>
-                  <span style="color:var(--muted); font-size:12px;">Acc {{ s.accuracy }}/5 · Dep {{ s.depth }}/5 · Cla {{ s.clarity }}/5</span>
-                </div>
-              </div>
-            }
+        <div style="margin-top:24px;">
+          <div class="section-label" style="margin-bottom:10px;">Recent Sessions</div>
+          <div class="saas-table-wrap">
+            <table class="saas-table">
+              <thead>
+                <tr>
+                  <th>Topic</th>
+                  <th>Question</th>
+                  <th>Round</th>
+                  <th>Score</th>
+                  <th>Rubric (A / D / C)</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of db.pressureSessions().slice(0, 5); track s.id) {
+                  <tr>
+                    <td><span class="m3-pill m3-pill-primary">{{ s.topic }}</span></td>
+                    <td style="font-weight:500; color:var(--text-strong);">{{ s.questionTitle }}</td>
+                    <td class="mono" style="color:var(--muted);">R{{ s.round }}</td>
+                    <td class="mono" style="font-weight:700; color:var(--emerald);">{{ s.overallPercent }}%</td>
+                    <td class="mono" style="color:var(--muted);">{{ s.accuracy }}/5 · {{ s.depth }}/5 · {{ s.clarity }}/5</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           </div>
-        </mat-card>
+        </div>
       }
     </div>
   `,
   styles: [`
+    .pr-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
     .pr-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 20px;
       align-items: start;
     }
-    @media (max-width: 900px) {
-      .pr-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-    .mic-circle {
-      width: 96px;
-      height: 96px;
-      border-radius: 50%;
-      border: none;
-      background: var(--primary);
-      color: #ffffff;
+    .voice-controls {
       display: flex;
-      flex-direction: column;
+      flex-wrap: wrap;
       align-items: center;
-      justify-content: center;
-      gap: 4px;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.03em;
-      cursor: pointer;
-      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
-      transition: transform 140ms ease, opacity 140ms ease;
+      gap: 12px;
     }
-    .mic-circle:hover { opacity: 0.94; transform: scale(1.03); }
-    .mic-circle:active { transform: scale(0.97); }
-    .feedback-box {
-      background: var(--surface-subtle);
+    .score-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      border-radius: 6px;
+      background: var(--bg-sidebar);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      min-height: 60px;
-      font-size: 13.5px;
-      line-height: 1.55;
-      margin-bottom: 16px;
     }
     .rubric-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-size: 13px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
     }
-    .dots {
-      color: var(--primary);
-      letter-spacing: 2px;
+    .rubric-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .alert-error {
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: var(--error-soft);
+      border: 1px solid rgba(255, 122, 133, 0.3);
+      color: var(--coral);
+      font-size: 12.5px;
     }
-    .dots strong {
-      color: var(--text);
-      letter-spacing: 0;
-      margin-left: 6px;
-    }
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
-      70% { box-shadow: 0 0 0 18px rgba(37, 99, 235, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
-    }
-    .mic-pulse {
-      animation: pulse 1.2s infinite;
+    @media (max-width: 900px) {
+      .pr-grid { grid-template-columns: 1fr; }
     }
   `],
 })
@@ -427,6 +394,15 @@ export class PressureRoomComponent {
   readonly followUpQuestion = signal<string>('');
   readonly rubric = signal<RubricEvaluation | null>(null);
 
+  constructor(
+    public readonly db: LocalDbService,
+    public readonly groq: GroqSttService,
+    private readonly sse: PressureRoomSseService,
+    private readonly snack: MatSnackBar,
+  ) {
+    this.keyDraft.set(this.groq.apiKey());
+  }
+
   activePromptText(): string {
     if (this.round() === 2 && this.followUpQuestion()) {
       return this.followUpQuestion();
@@ -435,15 +411,6 @@ export class PressureRoomComponent {
       return this.customQuestionText().trim();
     }
     return this.activeQuestion()?.title || '';
-  }
-
-  constructor(
-    public readonly db: LocalDbService,
-    public readonly groq: GroqSttService,
-    private readonly sse: PressureRoomSseService,
-    private readonly snack: MatSnackBar,
-  ) {
-    this.keyDraft.set(this.groq.apiKey());
   }
 
   onSelectQuestion(id: string): void {
@@ -477,7 +444,7 @@ export class PressureRoomComponent {
   formatSeconds(sec: number): string {
     const m = Math.floor(sec / 60).toString().padStart(2, '0');
     const s = (sec % 60).toString().padStart(2, '0');
-    return `STOP ${m}:${s}`;
+    return `Stop ${m}:${s}`;
   }
 
   toggleKeyboardMode(): void {
@@ -487,9 +454,7 @@ export class PressureRoomComponent {
 
   fillSample(kind: 'partial' | 'strong' | 'injection'): void {
     if (kind === 'partial') {
-      this.transcript.set(
-        'JavaScript is a programming language used in web browsers.',
-      );
+      this.transcript.set('JavaScript is a programming language used in web browsers.');
     } else if (kind === 'strong') {
       this.transcript.set(
         'JavaScript is a high-level, dynamically typed, single-threaded, asynchronous programming language that supports object-oriented and functional programming.',
@@ -512,7 +477,7 @@ export class PressureRoomComponent {
     this.rubric.set(null);
     this.errorMsg.set('');
     this.promptInjectionAlert.set(false);
-    this.streamMeta.set(this.groq.hasApiKey() ? 'Evaluating with Groq Llama 3.3 70B…' : 'Connecting SSE...');
+    this.streamMeta.set(this.groq.hasApiKey() ? 'Evaluating via Groq AI…' : 'Evaluating…');
 
     let finalFollowUp = '';
     let finalRubric: RubricEvaluation | null = null;
@@ -538,7 +503,7 @@ export class PressureRoomComponent {
       this.db.currentUser().accessToken || 'poc_token',
       {
         onAck: (ack) => {
-          this.streamMeta.set(`${ack.mode || 'AI'} · RAG ${ack.ragMs}ms · Streaming`);
+          this.streamMeta.set(`${ack.mode || 'AI'} · Streaming`);
         },
         onChunk: (chunk) => {
           this.streamedFeedback.update((prev) => prev + chunk);
@@ -554,7 +519,7 @@ export class PressureRoomComponent {
         },
         onDone: (meta) => {
           this.isStreaming.set(false);
-          this.streamMeta.set(`TTFT ${meta.ttftMs}ms · Total ${meta.totalMs}ms`);
+          this.streamMeta.set(`${meta.totalMs}ms`);
           if (finalRubric) {
             this.db.savePressureSession({
               id: `ps_${Date.now()}`,
@@ -574,7 +539,7 @@ export class PressureRoomComponent {
               createdAt: new Date().toISOString(),
             });
             this.snack.open(
-              `Round ${this.round()} graded ${finalRubric.scoreOutOf10}/10 · Synced to Firebase!`,
+              `Round ${this.round()} graded ${finalRubric.scoreOutOf10}/10 · Synced to Firebase`,
               'OK',
               { duration: 3000 },
             );
@@ -606,9 +571,5 @@ export class PressureRoomComponent {
     this.streamMeta.set('');
     this.errorMsg.set('');
     this.promptInjectionAlert.set(false);
-  }
-
-  dots(score: number): string {
-    return '●'.repeat(score) + '○'.repeat(5 - score);
   }
 }

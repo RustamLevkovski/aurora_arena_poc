@@ -2,10 +2,6 @@ import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { MatCardModule } from '@angular/material/card';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { LocalDbService } from '../../services/local-db.service';
 import { FirebaseService } from '../../services/firebase.service';
 import { XrayService } from '../../services/xray.service';
@@ -14,178 +10,163 @@ import { UserRole } from '../../models/aurora.models';
 @Component({
   selector: 'app-auth',
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    MatCardModule,
-    MatButtonModule,
-    MatFormFieldModule,
-    MatInputModule,
-  ],
+  imports: [CommonModule, FormsModule],
   template: `
-    <div class="page-container" style="max-width:500px; padding-top:24px;">
-      <mat-card class="m3-card-elevated" style="padding:32px;">
-        <div style="text-align:center; margin-bottom:20px;">
-          <div class="neu-sm" style="width:56px; height:56px; margin:0 auto 12px; display:flex; align-items:center; justify-content:center;">
-            <svg viewBox="0 0 36 36" width="28" height="28" fill="none">
-              <path d="M18 5L29 29H23.6L18 16.4L12.4 29H7L18 5Z" fill="#2CD3E1"/>
-              <path d="M11 23C14 20.8 22 20.8 25 23" stroke="#8C7CF0" stroke-width="2.6" stroke-linecap="round"/>
-            </svg>
-          </div>
-          <h1 style="margin:0 0 4px; font-size:22px; font-weight:800;">Aurora Arena</h1>
-          <p class="subtitle">Firebase Auth · RBAC Guards · Cloud Firestore · Realtime DB</p>
-        </div>
-
-        <!-- Connected Services Status Strip -->
-        <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin-bottom:18px;">
-          <span class="m3-pill m3-pill-success">Auth</span>
-          <span class="m3-pill m3-pill-primary">RBAC Guards</span>
-          <span class="m3-pill m3-pill-primary">Firestore</span>
-          <span class="m3-pill m3-pill-primary">RTDB</span>
+    <div class="page-container" style="max-width:440px; padding-top:36px;">
+      <section class="saas-panel" style="padding:28px;">
+        <div style="margin-bottom:20px;">
+          <h1 style="margin:0 0 4px; font-size:20px; font-weight:700; color:var(--text-strong);">
+            {{ fb.firebaseUser() ? 'Account & Profile' : mode() === 'login' ? 'Sign in to Aurora Arena' : 'Create your account' }}
+          </h1>
+          <p class="subtitle">Firebase Auth · RBAC Guards · Cloud Firestore</p>
         </div>
 
         @if (returnUrl() && !fb.firebaseUser()) {
-          <div class="neu-in" style="padding:10px 14px; margin-bottom:16px; color:var(--amber); font-size:12.5px; text-align:center;">
+          <div style="padding:10px 12px; margin-bottom:14px; border-radius:6px; background:var(--warning-soft); border:1px solid rgba(251, 191, 90, 0.3); color:var(--amber); font-size:12.5px;">
             Sign in required to access <strong class="mono">{{ returnUrl() }}</strong>
           </div>
         }
 
         @if (infoMsg()) {
-          <div class="neu-in" style="padding:10px 14px; margin-bottom:14px; color:var(--emerald); font-size:12.5px; text-align:center;">
+          <div style="padding:10px 12px; margin-bottom:14px; border-radius:6px; background:var(--success-soft); border:1px solid rgba(52, 211, 153, 0.3); color:var(--emerald); font-size:12.5px;">
             {{ infoMsg() }}
           </div>
         }
 
         @if (errorMsg()) {
-          <div class="neu-in" style="padding:10px 14px; margin-bottom:14px; color:var(--coral); font-size:12.5px; text-align:center;">
+          <div style="padding:10px 12px; margin-bottom:14px; border-radius:6px; background:var(--error-soft); border:1px solid rgba(255, 122, 133, 0.3); color:var(--coral); font-size:12.5px;">
             {{ errorMsg() }}
           </div>
         }
 
         @if (fb.firebaseUser(); as user) {
-          <div class="neu-in" style="padding:18px; margin-bottom:18px; text-align:center;">
-            @if (avatarPreview() || user.photoURL) {
-              <img [src]="avatarPreview() || user.photoURL" alt="Avatar"
-                   style="width:64px; height:64px; border-radius:50%; object-fit:cover; margin:0 auto 10px; display:block;" />
-            }
-            <div style="font-weight:800; font-size:16px;">{{ user.displayName || user.email }}</div>
-            <div style="font-size:12px; color:var(--muted); margin-top:2px;">{{ user.email }}</div>
-            <div style="margin-top:8px;">
-              <span class="m3-pill m3-pill-primary">Role: {{ fb.userRole() }}</span>
-            </div>
-            <div class="mono" style="font-size:11px; color:var(--emerald); margin-top:8px;">
-              UID: {{ user.uid.slice(0, 14) }}… · {{ fb.lastSyncStatus() }}
-            </div>
-
-            <!-- Live Role Switcher for PoC RBAC Testing -->
-            <div style="margin-top:16px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.06);">
-              <div class="section-label" style="margin-bottom:8px;">PoC Role Switcher (Firestore RBAC)</div>
-              <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">
-                @for (r of roles; track r) {
-                  <button
-                    type="button"
-                    [class]="fb.userRole() === r ? 'btn-ink' : 'btn-paper'"
-                    style="padding:6px 12px; font-size:11.5px;"
-                    (click)="switchRole(r)"
-                  >
-                    {{ r }}
-                  </button>
-                }
+          <div class="saas-inset" style="padding:16px; margin-bottom:16px;">
+            <div style="display:flex; align-items:center; gap:12px;">
+              @if (avatarPreview() || user.photoURL) {
+                <img [src]="avatarPreview() || user.photoURL" alt="Avatar" style="width:44px; height:44px; border-radius:6px; object-fit:cover;" />
+              }
+              <div style="min-width:0;">
+                <div style="font-weight:600; font-size:14.5px; color:var(--text-strong);">{{ user.displayName || user.email }}</div>
+                <div style="font-size:12px; color:var(--muted);">{{ user.email }}</div>
               </div>
             </div>
-
-            <div style="margin-top:16px; display:flex; flex-wrap:wrap; justify-content:center; gap:10px;">
-              <label class="btn-paper" style="cursor:pointer;">
-                Upload Avatar
-                <input type="file" accept="image/*" (change)="onAvatarSelected($event)" style="display:none;" />
-              </label>
-              <button type="button" class="btn-paper" (click)="seedMockData()" [disabled]="busy()">
-                Seed Mock Data to DB
-              </button>
-              <button type="button" class="btn-ink" (click)="goAfterAuth()">Go to Dashboard</button>
-              <button type="button" class="btn-paper" (click)="logout()">Sign Out</button>
+            <div class="mono" style="font-size:11px; color:var(--muted); margin-top:10px;">
+              UID: {{ user.uid.slice(0, 14) }}… · Role: <strong style="color:var(--cyan);">{{ fb.userRole() }}</strong>
             </div>
           </div>
+
+          <div style="margin-bottom:18px;">
+            <div class="section-label" style="margin-bottom:8px;">Switch Account Role (RBAC Test)</div>
+            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">
+              @for (r of roles; track r) {
+                <button
+                  type="button"
+                  [class]="fb.userRole() === r ? 'btn-primary' : 'btn-secondary'"
+                  style="height:32px; font-size:12px;"
+                  (click)="switchRole(r)"
+                >
+                  {{ r }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <label class="btn-secondary" style="cursor:pointer; flex:1;">
+              Upload Avatar
+              <input type="file" accept="image/*" (change)="onAvatarSelected($event)" style="display:none;" />
+            </label>
+            <button type="button" class="btn-primary" style="flex:1;" (click)="goAfterAuth()">Dashboard</button>
+          </div>
+          <div style="display:flex; justify-content:space-between; margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+            <button type="button" class="btn-ghost" (click)="seedMockData()" [disabled]="busy()">Seed Mock Data</button>
+            <button type="button" class="btn-ghost" style="color:var(--coral);" (click)="logout()">Sign Out</button>
+          </div>
         } @else {
-          <!-- Mode Toggle -->
-          <div class="neu-in" style="display:grid; grid-template-columns:1fr 1fr; padding:5px; margin-bottom:18px;">
-            <button type="button" (click)="mode.set('login')"
-                    style="padding:8px; border:none; border-radius:10px; font-weight:700; cursor:pointer;"
-                    [style.background]="mode() === 'login' ? 'var(--base)' : 'transparent'"
-                    [style.box-shadow]="mode() === 'login' ? 'var(--shadow-out-sm)' : 'none'"
-                    [style.color]="mode() === 'login' ? 'var(--cyan)' : 'var(--muted)'">
-              Sign In
-            </button>
-            <button type="button" (click)="mode.set('register')"
-                    style="padding:8px; border:none; border-radius:10px; font-weight:700; cursor:pointer;"
-                    [style.background]="mode() === 'register' ? 'var(--base)' : 'transparent'"
-                    [style.box-shadow]="mode() === 'register' ? 'var(--shadow-out-sm)' : 'none'"
-                    [style.color]="mode() === 'register' ? 'var(--cyan)' : 'var(--muted)'">
-              Register
-            </button>
+          <!-- Segmented Auth Tabs -->
+          <div class="seg-tabs">
+            <button type="button" (click)="mode.set('login')" [class.active]="mode() === 'login'">Sign In</button>
+            <button type="button" (click)="mode.set('register')" [class.active]="mode() === 'register'">Register</button>
           </div>
 
           <form (ngSubmit)="submitEmailAuth()" style="display:flex; flex-direction:column; gap:12px;">
             @if (mode() === 'register') {
-              <mat-form-field appearance="outline">
-                <mat-label>Full Name</mat-label>
-                <input matInput name="name" [ngModel]="name()" (ngModelChange)="name.set($event)" required />
-              </mat-form-field>
+              <div>
+                <label class="saas-label">Full Name</label>
+                <input class="saas-input" name="name" [ngModel]="name()" (ngModelChange)="name.set($event)" required />
+              </div>
 
-              <div class="neu-in" style="padding:10px 12px;">
-                <div class="section-label" style="margin-bottom:8px;">Initial Account Role</div>
-                <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">
+              <div>
+                <label class="saas-label">Role</label>
+                <select class="saas-input" name="role" [ngModel]="selectedRole()" (ngModelChange)="selectedRole.set($event)">
                   @for (r of roles; track r) {
-                    <button
-                      type="button"
-                      (click)="selectedRole.set(r)"
-                      style="padding:7px 4px; border:none; border-radius:9px; font-size:11.5px; font-weight:700; cursor:pointer;"
-                      [style.background]="selectedRole() === r ? 'var(--base)' : 'transparent'"
-                      [style.box-shadow]="selectedRole() === r ? 'var(--shadow-out-sm)' : 'none'"
-                      [style.color]="selectedRole() === r ? 'var(--cyan)' : 'var(--muted)'"
-                    >
-                      {{ r }}
-                    </button>
+                    <option [value]="r">{{ r }}</option>
                   }
-                </div>
+                </select>
               </div>
             }
 
-            <mat-form-field appearance="outline">
-              <mat-label>Email</mat-label>
-              <input matInput type="email" name="email" [ngModel]="email()" (ngModelChange)="email.set($event)" required />
-            </mat-form-field>
+            <div>
+              <label class="saas-label">Email Address</label>
+              <input class="saas-input" type="email" name="email" [ngModel]="email()" (ngModelChange)="email.set($event)" required />
+            </div>
 
-            <mat-form-field appearance="outline">
-              <mat-label>Password (min 6 chars)</mat-label>
-              <input matInput type="password" name="password" [ngModel]="password()" (ngModelChange)="password.set($event)" required />
-            </mat-form-field>
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <label class="saas-label">Password</label>
+                @if (mode() === 'login') {
+                  <button type="button" (click)="resetPassword()" [disabled]="busy()" style="background:none; border:none; color:var(--cyan); font-size:11.5px; cursor:pointer; padding:0 0 5px;">
+                    Forgot password?
+                  </button>
+                }
+              </div>
+              <input class="saas-input" type="password" name="password" [ngModel]="password()" (ngModelChange)="password.set($event)" required />
+            </div>
 
-            <button mat-flat-button type="submit" [disabled]="busy()" style="height:44px;">
-              {{ busy() ? 'Please wait…' : mode() === 'login' ? 'Sign In with Email' : 'Create Account' }}
+            <button type="submit" class="btn-primary" [disabled]="busy()" style="width:100%; margin-top:4px;">
+              {{ busy() ? 'Please wait…' : mode() === 'login' ? 'Sign In' : 'Create Account' }}
             </button>
-
-            @if (mode() === 'login') {
-              <button
-                type="button"
-                (click)="resetPassword()"
-                [disabled]="busy()"
-                style="background:none; border:none; color:var(--cyan); font-size:12px; font-weight:600; cursor:pointer; padding:4px;"
-              >
-                Forgot password? Send reset email
-              </button>
-            }
           </form>
 
-          <div style="text-align:center; color:var(--muted); font-size:12px; margin:14px 0;">or</div>
+          <div style="display:flex; align-items:center; gap:10px; margin:16px 0; color:var(--muted); font-size:12px;">
+            <span style="flex:1; height:1px; background:var(--border);"></span>
+            <span>or</span>
+            <span style="flex:1; height:1px; background:var(--border);"></span>
+          </div>
 
-          <button type="button" (click)="googleSignIn()" [disabled]="busy()" class="btn-paper" style="width:100%; justify-content:center; height:44px;">
+          <button type="button" (click)="googleSignIn()" [disabled]="busy()" class="btn-secondary" style="width:100%;">
             Continue with Google
           </button>
         }
-      </mat-card>
+      </section>
     </div>
   `,
+  styles: [`
+    .seg-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 3px;
+      margin-bottom: 18px;
+      border-radius: 6px;
+      background: var(--bg-sidebar);
+      border: 1px solid var(--border);
+    }
+    .seg-tabs button {
+      height: 30px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .seg-tabs button.active {
+      background: var(--bg-surface-2);
+      color: var(--text-strong);
+    }
+  `],
 })
 export class AuthComponent implements OnInit {
   readonly roles: UserRole[] = ['CANDIDATE', 'MENTOR', 'ADMIN'];
@@ -230,12 +211,7 @@ export class AuthComponent implements OnInit {
             )
           : await this.fb.signInWithEmail(this.email().trim(), this.password());
 
-      this.syncLocalUser(
-        user.uid,
-        user.email || this.email(),
-        user.displayName || this.name(),
-        this.fb.userRole(),
-      );
+      this.syncLocalUser(user.uid, user.email || this.email(), user.displayName || this.name(), this.fb.userRole());
       this.xray.emitLocal({
         method: 'POST',
         path: '/firebase/auth/email',
@@ -259,12 +235,7 @@ export class AuthComponent implements OnInit {
     this.busy.set(true);
     try {
       const user = await this.fb.signInWithGoogle();
-      this.syncLocalUser(
-        user.uid,
-        user.email || '',
-        user.displayName || 'Google User',
-        this.fb.userRole(),
-      );
+      this.syncLocalUser(user.uid, user.email || '', user.displayName || 'Google User', this.fb.userRole());
       this.xray.emitLocal({
         method: 'POST',
         path: '/firebase/auth/google',
@@ -287,7 +258,7 @@ export class AuthComponent implements OnInit {
     this.infoMsg.set('');
     const targetEmail = this.email().trim();
     if (!targetEmail) {
-      this.errorMsg.set('Enter your email address above first.');
+      this.errorMsg.set('Enter your email address first.');
       return;
     }
     this.busy.set(true);
