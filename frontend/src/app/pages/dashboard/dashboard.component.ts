@@ -20,8 +20,8 @@ import { LocalDbService } from '../../services/local-db.service';
           </p>
         </div>
         <div style="display:flex; gap:10px; align-items:center;">
-          <span class="m3-pill m3-pill-success">● LOCAL DB SYNCED</span>
-          <button mat-stroked-button (click)="db.resetDb()">Reset Local DB</button>
+          <span class="m3-pill m3-pill-success">● FIREBASE SYNCED</span>
+          <button mat-stroked-button (click)="db.resetDb()">Reset Local Cache</button>
           <a mat-flat-button color="primary" routerLink="/pressure-room">
             Enter Pressure Room
           </a>
@@ -47,8 +47,8 @@ import { LocalDbService } from '../../services/local-db.service';
             </svg>
             <div style="position:absolute; display:flex; flex-direction:column; align-items:center;">
               <span style="font-size:32px; font-weight:700; line-height:1.1;">{{ db.readinessScore() }}%</span>
-              <span style="font-size:12px; font-weight:600; margin-top:4px;" [style.color]="db.readinessScore() >= 75 ? 'var(--success)' : 'var(--warning)'">
-                {{ db.readinessScore() >= 75 ? 'Interview Ready' : 'Progressing' }}
+              <span style="font-size:12px; font-weight:600; margin-top:4px;" [style.color]="db.readinessScore() >= 75 ? 'var(--success)' : db.hasAnyProgress() ? 'var(--warning)' : 'var(--muted)'">
+                {{ db.readinessScore() >= 75 ? 'Interview Ready' : db.hasAnyProgress() ? 'Progressing' : 'Not Started' }}
               </span>
             </div>
           </div>
@@ -131,28 +131,35 @@ import { LocalDbService } from '../../services/local-db.service';
             <button mat-stroked-button color="primary" (click)="showPlan.set(true)">Generate Study Plan</button>
           </div>
 
-          <div style="display:flex; flex-direction:column; gap:14px;">
-            @for (t of weakestTopics(); track t.topic) {
-              <div>
-                <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:5px;">
-                  <span style="font-weight:500;">{{ t.topic }}</span>
-                  <strong [style.color]="t.score < 55 ? 'var(--error)' : 'var(--warning)'">{{ t.score }}%</strong>
+          @if (db.hasAnyProgress()) {
+            <div style="display:flex; flex-direction:column; gap:14px;">
+              @for (t of weakestTopics(); track t.topic) {
+                <div>
+                  <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:5px;">
+                    <span style="font-weight:500;">{{ t.topic }}</span>
+                    <strong [style.color]="t.score < 55 ? 'var(--error)' : 'var(--warning)'">{{ t.score }}%</strong>
+                  </div>
+                  <div style="height:8px; border-radius:99px; background:var(--bg); overflow:hidden;">
+                    <div
+                      style="height:100%; border-radius:99px;"
+                      [style.width.%]="t.score"
+                      [style.background]="t.score < 55 ? 'var(--error)' : 'var(--warning)'"
+                    ></div>
+                  </div>
                 </div>
-                <div style="height:8px; border-radius:99px; background:var(--bg); overflow:hidden;">
-                  <div
-                    style="height:100%; border-radius:99px;"
-                    [style.width.%]="t.score"
-                    [style.background]="t.score < 55 ? 'var(--error)' : 'var(--warning)'"
-                  ></div>
-                </div>
-              </div>
-            }
-          </div>
+              }
+            </div>
+          } @else {
+            <div class="neu-in" style="padding:18px; font-size:13px; color:var(--muted); line-height:1.6;">
+              No activity recorded yet for <strong style="color:var(--text);">{{ db.currentUser().name }}</strong>.
+              Complete a <strong style="color:var(--cyan);">Flashcard</strong>, <strong style="color:var(--cyan);">Timed Quiz</strong>, or <strong style="color:var(--cyan);">Pressure Room</strong> round to populate your Readiness Score and Topic Radar.
+            </div>
+          }
 
           @if (showPlan()) {
             <div style="margin-top:16px; padding:14px; border-radius:12px; background:var(--surface-subtle); border:1px solid var(--border); font-size:12.5px; line-height:1.55;">
               <div style="font-weight:600; color:var(--primary); margin-bottom:4px;">Recommended Next Actions</div>
-              <div>1. Run a <strong>Pressure Room</strong> round on <strong>{{ weakestTopics()[0]?.topic }}</strong> to close missed rubric concepts.</div>
+              <div>1. Run a <strong>Pressure Room</strong> round on <strong>{{ weakestTopics()[0].topic }}</strong> to build your baseline.</div>
               <div>2. Complete the <strong>Timed Quiz (Single &amp; Multiple Choice)</strong> for instant deterministic grading.</div>
             </div>
           }
@@ -245,7 +252,8 @@ export class DashboardComponent {
     return order
       .map((name, idx) => {
         const angle = (-90 + idx * 72) * (Math.PI / 180);
-        const pct = Math.max(15, this.topicScore(name)) / 100;
+        const score = this.topicScore(name);
+        const pct = score > 0 ? Math.max(8, score) / 100 : 0.03;
         const x = Math.round(cx + Math.cos(angle) * maxR * pct);
         const y = Math.round(cy + Math.sin(angle) * maxR * pct);
         return `${x},${y}`;
@@ -256,6 +264,6 @@ export class DashboardComponent {
   constructor(public readonly db: LocalDbService) {}
 
   topicScore(name: string): number {
-    return this.db.topicScores().find((t) => t.topic === name)?.score ?? 50;
+    return this.db.topicScores().find((t) => t.topic === name)?.score ?? 0;
   }
 }

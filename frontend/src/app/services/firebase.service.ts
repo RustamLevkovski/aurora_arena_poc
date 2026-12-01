@@ -170,7 +170,7 @@ export class FirebaseService {
         this.userRole.set(role);
         this.lastSyncStatus.set(`Profile loaded (${role})`);
       } else {
-        await this.syncUserProfile(user, undefined, 70, 'CANDIDATE');
+        await this.syncUserProfile(user, undefined, 0, 'CANDIDATE');
         this.userRole.set('CANDIDATE');
       }
     } catch {
@@ -246,15 +246,17 @@ export class FirebaseService {
   }
 
   async saveQuizAttempt(data: {
+    id: string;
     score: number;
     totalQuestions: number;
     correctCount: number;
     topic: string;
+    createdAtIso: string;
   }): Promise<void> {
     const user = this.firebaseUser();
     if (!user) return;
     try {
-      await addDoc(collection(this.firestore, 'users', user.uid, 'quizAttempts'), {
+      await setDoc(doc(this.firestore, 'users', user.uid, 'quizAttempts', data.id), {
         ...data,
         createdAt: serverTimestamp(),
       });
@@ -262,21 +264,155 @@ export class FirebaseService {
     } catch {}
   }
 
+  async loadUserQuizAttempts(): Promise<
+    Array<{ id: string; topic: string; percentage: number; totalScore: number; maxScore: number; createdAt: string }>
+  > {
+    const user = this.firebaseUser();
+    if (!user) return [];
+    try {
+      const snap = await getDocs(collection(this.firestore, 'users', user.uid, 'quizAttempts'));
+      return snap.docs.map((d) => {
+        const v = d.data() as Record<string, any>;
+        return {
+          id: String(v['id'] || d.id),
+          topic: String(v['topic'] || 'Security'),
+          percentage: Number(v['score'] || 0),
+          totalScore: Number(v['correctCount'] || 0),
+          maxScore: Number(v['totalQuestions'] || 1),
+          createdAt: String(v['createdAtIso'] || new Date().toISOString()),
+        };
+      });
+    } catch {
+      return [];
+    }
+  }
+
   async savePressureSession(data: {
+    id: string;
     questionId: string;
+    questionTitle: string;
     topic: string;
+    round: number;
     transcript: string;
+    accuracy: number;
+    depth: number;
+    clarity: number;
+    overallPercent: number;
     overallScore: number;
+    matchedKeywords: string[];
+    missedKeywords: string[];
+    feedback: string;
+    followUpQuestion: string;
+    createdAtIso: string;
   }): Promise<void> {
     const user = this.firebaseUser();
     if (!user) return;
     try {
-      await addDoc(collection(this.firestore, 'users', user.uid, 'pressureSessions'), {
+      await setDoc(doc(this.firestore, 'users', user.uid, 'pressureSessions', data.id), {
         ...data,
         createdAt: serverTimestamp(),
       });
       this.lastSyncStatus.set('Pressure Room saved to Firestore');
     } catch {}
+  }
+
+  async loadUserPressureSessions(): Promise<
+    Array<{
+      id: string;
+      questionId: string;
+      questionTitle: string;
+      topic: string;
+      round: number;
+      answer: string;
+      accuracy: number;
+      depth: number;
+      clarity: number;
+      overallPercent: number;
+      matchedKeywords: string[];
+      missedKeywords: string[];
+      feedback: string;
+      followUpQuestion: string;
+      createdAt: string;
+    }>
+  > {
+    const user = this.firebaseUser();
+    if (!user) return [];
+    try {
+      const snap = await getDocs(collection(this.firestore, 'users', user.uid, 'pressureSessions'));
+      return snap.docs.map((d) => {
+        const v = d.data() as Record<string, any>;
+        return {
+          id: String(v['id'] || d.id),
+          questionId: String(v['questionId'] || ''),
+          questionTitle: String(v['questionTitle'] || 'Pressure Room Question'),
+          topic: String(v['topic'] || 'Security'),
+          round: Number(v['round'] || 1),
+          answer: String(v['transcript'] || ''),
+          accuracy: Number(v['accuracy'] || 0),
+          depth: Number(v['depth'] || 0),
+          clarity: Number(v['clarity'] || 0),
+          overallPercent: Number(v['overallPercent'] || Math.round((Number(v['overallScore'] || 0) / 5) * 100)),
+          matchedKeywords: Array.isArray(v['matchedKeywords']) ? v['matchedKeywords'] : [],
+          missedKeywords: Array.isArray(v['missedKeywords']) ? v['missedKeywords'] : [],
+          feedback: String(v['feedback'] || ''),
+          followUpQuestion: String(v['followUpQuestion'] || ''),
+          createdAt: String(v['createdAtIso'] || new Date().toISOString()),
+        };
+      });
+    } catch {
+      return [];
+    }
+  }
+
+  async saveFlashcardProgress(progress: {
+    questionId: string;
+    status: 'New' | 'Studying' | 'Mastered';
+    easyStreak: number;
+    lastRating?: 'Hard' | 'Medium' | 'Easy';
+    updatedAt: string;
+  }): Promise<void> {
+    const user = this.firebaseUser();
+    if (!user) return;
+    try {
+      await setDoc(doc(this.firestore, 'users', user.uid, 'flashcards', progress.questionId), {
+        ...progress,
+        syncedAt: serverTimestamp(),
+      });
+      this.lastSyncStatus.set('Flashcard progress synced');
+    } catch {}
+  }
+
+  async loadUserFlashcards(): Promise<
+    Record<
+      string,
+      {
+        questionId: string;
+        status: 'New' | 'Studying' | 'Mastered';
+        easyStreak: number;
+        lastRating: 'Hard' | 'Medium' | 'Easy';
+        updatedAt: string;
+      }
+    >
+  > {
+    const user = this.firebaseUser();
+    if (!user) return {};
+    try {
+      const snap = await getDocs(collection(this.firestore, 'users', user.uid, 'flashcards'));
+      const map: Record<string, any> = {};
+      for (const d of snap.docs) {
+        const v = d.data() as Record<string, any>;
+        map[d.id] = {
+          questionId: String(v['questionId'] || d.id),
+          status: v['status'] === 'Mastered' ? 'Mastered' : v['status'] === 'Studying' ? 'Studying' : 'New',
+          easyStreak: Number(v['easyStreak'] || 0),
+          lastRating: v['lastRating'] === 'Easy' ? 'Easy' : v['lastRating'] === 'Medium' ? 'Medium' : 'Hard',
+          updatedAt: String(v['updatedAt'] || new Date().toISOString()),
+        };
+      }
+      return map;
+    } catch {
+      return {};
+    }
   }
 
   async saveNote(note: FirebaseNotePayload): Promise<void> {

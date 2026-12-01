@@ -30,11 +30,17 @@ import { LocalDbService } from '../../services/local-db.service';
         </div>
         <div class="sticky-note stat-box" style="transform:rotate(0.8deg);">
           <div class="font-hand" style="font-size:18px; font-weight:700;">Focus Areas This Week:</div>
-          <div style="font-size:12.5px; margin-top:6px; display:flex; flex-direction:column; gap:4px;">
-            @for (w of weakestAreas(); track w.topic) {
-              <div>• {{ w.topic }} — <strong>{{ w.score }}%</strong></div>
-            }
-          </div>
+          @if (db.hasAnyProgress()) {
+            <div style="font-size:12.5px; margin-top:6px; display:flex; flex-direction:column; gap:4px;">
+              @for (w of weakestAreas(); track w.topic) {
+                <div>• {{ w.topic }} — <strong>{{ w.score }}%</strong></div>
+              }
+            </div>
+          } @else {
+            <div style="font-size:12.5px; margin-top:6px; color:var(--muted);">
+              No sessions yet — complete a Quiz or Pressure Room round to identify your weakest areas.
+            </div>
+          }
         </div>
       </div>
 
@@ -61,24 +67,30 @@ import { LocalDbService } from '../../services/local-db.service';
         </div>
 
         <div class="paper-card" style="padding:22px;">
-          <h2 style="margin:0 0 14px; font-size:16px; font-weight:700;">Readiness Growth (Weeks 1–6)</h2>
-          <div class="bg-graph-paper" style="border:1px solid var(--border); border-radius:10px; padding:16px;">
-            <svg viewBox="0 0 280 150" style="width:100%; height:auto;" fill="none">
-              <polyline points="20,125 68,108 116,96 164,74 212,60 260,38" stroke="#2CD3E1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-              <circle cx="20" cy="125" r="5" fill="#1B2232" stroke="#FF7A85" stroke-width="2.5"/>
-              <circle cx="68" cy="108" r="5" fill="#1B2232" stroke="#FBBF5A" stroke-width="2.5"/>
-              <circle cx="116" cy="96" r="5" fill="#1B2232" stroke="#8C7CF0" stroke-width="2.5"/>
-              <circle cx="164" cy="74" r="5" fill="#1B2232" stroke="#2CD3E1" stroke-width="2.5"/>
-              <circle cx="212" cy="60" r="5" fill="#1B2232" stroke="#34D399" stroke-width="2.5"/>
-              <circle cx="260" cy="38" r="5" fill="#1B2232" stroke="#34D399" stroke-width="2.5"/>
-            </svg>
-            <div class="mono" style="display:flex; justify-content:space-between; font-size:11px; color:var(--brown); padding:0 6px;">
-              <span>W1</span><span>W2</span><span>W3</span><span>W4</span><span>W5</span><span>W6</span>
+          <h2 style="margin:0 0 14px; font-size:16px; font-weight:700;">Session Score History</h2>
+          @if (historyPoints().length > 0) {
+            <div class="bg-graph-paper" style="border:1px solid var(--border); border-radius:10px; padding:16px;">
+              <svg viewBox="0 0 280 150" style="width:100%; height:auto;" fill="none">
+                <polyline [attr.points]="historyPolyline()" stroke="#2CD3E1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                @for (pt of historyPoints(); track pt.label) {
+                  <circle [attr.cx]="pt.x" [attr.cy]="pt.y" r="5" fill="#1B2232" stroke="#34D399" stroke-width="2.5"/>
+                }
+              </svg>
+              <div class="mono" style="display:flex; justify-content:space-between; font-size:11px; color:var(--brown); padding:0 6px;">
+                @for (pt of historyPoints(); track pt.label) {
+                  <span>{{ pt.label }}</span>
+                }
+              </div>
             </div>
-          </div>
-          <p class="font-hand" style="font-size:16px; color:var(--brown); margin:12px 0 0;">
-            Steady upward trajectory across weekly spiral checks!
-          </p>
+            <p class="font-hand" style="font-size:16px; color:var(--brown); margin:12px 0 0;">
+              Live trajectory from your last {{ historyPoints().length }} completed session(s).
+            </p>
+          } @else {
+            <div class="neu-in" style="padding:24px; text-align:center; color:var(--muted); font-size:13px; line-height:1.6;">
+              No sessions recorded yet.<br />
+              Complete a <strong style="color:var(--cyan);">Timed Quiz</strong> or <strong style="color:var(--cyan);">Pressure Room</strong> round to plot your real score progression.
+            </div>
+          }
         </div>
       </div>
     </div>
@@ -113,6 +125,29 @@ import { LocalDbService } from '../../services/local-db.service';
 export class AnalyticsComponent {
   readonly weakestAreas = computed(() =>
     [...this.db.topicScores()].sort((a, b) => a.score - b.score).slice(0, 3),
+  );
+
+  readonly historyPoints = computed(() => {
+    const combined = [
+      ...this.db.quizAttempts().map((q) => ({ createdAt: q.createdAt, score: q.percentage })),
+      ...this.db.pressureSessions().map((p) => ({ createdAt: p.createdAt, score: p.overallPercent })),
+    ]
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .slice(-6);
+
+    if (!combined.length) return [];
+    const step = combined.length > 1 ? 240 / (combined.length - 1) : 0;
+    return combined.map((item, idx) => ({
+      label: `S${idx + 1}`,
+      x: Math.round(combined.length === 1 ? 140 : 20 + idx * step),
+      y: Math.round(135 - (Math.min(100, Math.max(0, item.score)) / 100) * 110),
+    }));
+  });
+
+  readonly historyPolyline = computed(() =>
+    this.historyPoints()
+      .map((p) => `${p.x},${p.y}`)
+      .join(' '),
   );
 
   constructor(public readonly db: LocalDbService) {}

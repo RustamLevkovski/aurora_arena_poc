@@ -13,43 +13,7 @@ interface StudyNote {
   code?: string;
 }
 
-const STORAGE_KEY = 'aurora_study_notes_v1';
-
-const DEFAULT_NOTES: StudyNote[] = [
-  {
-    id: 1,
-    tag: 'angular',
-    style: 'paper',
-    title: 'OnPush + Signals Rule of Thumb',
-    date: 'Nov 29',
-    body: 'With ChangeDetectionStrategy.OnPush, Angular only re-checks a view on @Input ref change, template event, async pipe emission, or Signal read update. Never mutate nested objects in place.',
-    code: 'readonly filtered = computed(() => this.items().filter(i => i.active));',
-  },
-  {
-    id: 2,
-    tag: 'rxjs',
-    style: 'sticky',
-    title: 'Mapping Operators Cheat Sheet',
-    date: 'Nov 28',
-    body: 'switchMap = cancel previous (search inputs). exhaustMap = ignore new until current completes (login/submit). concatMap = queue in order. mergeMap = run in parallel.',
-  },
-  {
-    id: 3,
-    tag: 'architecture',
-    style: 'paper',
-    title: 'JWT Storage Security Pattern',
-    date: 'Nov 26',
-    body: 'Keep short-lived Access Token (15m) strictly in memory. Store rotating Refresh Token in HttpOnly + Secure + SameSite=Strict cookie + Double-Submit CSRF header.',
-  },
-  {
-    id: 4,
-    tag: 'interview-tips',
-    style: 'sticky',
-    title: 'Whiteboard Pacing Reminder',
-    date: 'Nov 25',
-    body: 'Always clarify constraints first (scale, latency, consistency) before drawing boxes. State trade-offs out loud!',
-  },
-];
+const STORAGE_PREFIX = 'aurora_study_notes_v2_';
 
 @Component({
   selector: 'app-notes',
@@ -115,6 +79,10 @@ const DEFAULT_NOTES: StudyNote[] = [
               <pre class="chalk-code" style="margin:12px 0 0;">{{ n.code }}</pre>
             }
           </article>
+        } @empty {
+          <div class="neu-in" style="grid-column:1 / -1; padding:28px; text-align:center; color:var(--muted); font-size:13.5px;">
+            No personal notes yet. Click <strong style="color:var(--cyan);">+ New Note</strong> above to save your first study note to Cloud Firestore.
+          </div>
         }
       </div>
     </div>
@@ -167,7 +135,7 @@ export class NotesComponent {
   draftStyle: 'paper' | 'sticky' = 'sticky';
   draftBody = '';
 
-  readonly notes = signal<StudyNote[]>(this.loadNotes());
+  readonly notes = signal<StudyNote[]>([]);
 
   readonly filteredNotes = computed(() => {
     const t = this.selectedTag();
@@ -176,13 +144,18 @@ export class NotesComponent {
 
   constructor(private readonly fb: FirebaseService) {
     effect(() => {
-      if (this.fb.firebaseUser()) {
-        void this.fb.loadNotes().then((remote) => {
-          if (remote && remote.length > 0) {
-            this.notes.set(remote);
-          }
-        });
+      const user = this.fb.firebaseUser();
+      if (!user) {
+        this.notes.set([]);
+        return;
       }
+      this.notes.set(this.loadLocalNotes(user.uid));
+      void this.fb.loadNotes().then((remote) => {
+        if (remote && remote.length > 0) {
+          this.notes.set(remote);
+          this.saveLocalNotes(user.uid, remote);
+        }
+      });
     });
   }
 
@@ -198,20 +171,27 @@ export class NotesComponent {
     };
     const updated = [next, ...this.notes()];
     this.notes.set(updated);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    } catch {}
+    const uid = this.fb.firebaseUser()?.uid;
+    if (uid) {
+      this.saveLocalNotes(uid, updated);
+    }
     void this.fb.saveNote(next);
     this.draftTitle = '';
     this.draftBody = '';
     this.showComposer.set(false);
   }
 
-  private loadNotes(): StudyNote[] {
+  private loadLocalNotes(uid: string): StudyNote[] {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(`${STORAGE_PREFIX}${uid}`);
       if (raw) return JSON.parse(raw);
     } catch {}
-    return DEFAULT_NOTES;
+    return [];
+  }
+
+  private saveLocalNotes(uid: string, list: StudyNote[]): void {
+    try {
+      localStorage.setItem(`${STORAGE_PREFIX}${uid}`, JSON.stringify(list));
+    } catch {}
   }
 }

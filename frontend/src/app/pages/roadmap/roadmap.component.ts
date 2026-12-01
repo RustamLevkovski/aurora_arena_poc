@@ -1,17 +1,33 @@
-import { Component } from '@angular/core';
+import { Component, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { LocalDbService } from '../../services/local-db.service';
 
 interface RoadmapModule {
   num: string;
   name: string;
-  status: 'Completed' | 'In Progress' | 'Up Next';
+  topicKey: string;
+  status: 'Completed' | 'In Progress' | 'Not Started';
   pct: number;
   difficulty: 'Easy' | 'Medium' | 'Hard';
   questions: number;
   hours: string;
   color: string;
 }
+
+const BASE_MODULES: Array<Omit<RoadmapModule, 'status' | 'pct' | 'color'>> = [
+  { num: '01', name: 'JavaScript Core', topicKey: 'JS Core', difficulty: 'Medium', questions: 18, hours: '4h' },
+  { num: '02', name: 'TypeScript', topicKey: 'JS Core', difficulty: 'Medium', questions: 12, hours: '3h' },
+  { num: '03', name: 'Browser APIs', topicKey: 'Frontend', difficulty: 'Easy', questions: 10, hours: '2h' },
+  { num: '04', name: 'Angular', topicKey: 'Frontend', difficulty: 'Hard', questions: 20, hours: '6h' },
+  { num: '05', name: 'RxJS', topicKey: 'Frontend', difficulty: 'Hard', questions: 14, hours: '4.5h' },
+  { num: '06', name: 'NestJS & Backend', topicKey: 'Backend', difficulty: 'Medium', questions: 16, hours: '4h' },
+  { num: '07', name: 'PostgreSQL & Redis', topicKey: 'Databases', difficulty: 'Hard', questions: 12, hours: '3.5h' },
+  { num: '08', name: 'Security & Auth (JWT/CSRF)', topicKey: 'Security', difficulty: 'Hard', questions: 12, hours: '4h' },
+  { num: '09', name: 'Software Architecture', topicKey: 'Backend', difficulty: 'Hard', questions: 12, hours: '5h' },
+  { num: '10', name: 'Testing & Quality', topicKey: 'Frontend', difficulty: 'Medium', questions: 10, hours: '2.5h' },
+  { num: '11', name: 'Problem Solving', topicKey: 'JS Core', difficulty: 'Hard', questions: 15, hours: '5h' },
+];
 
 @Component({
   selector: 'app-roadmap',
@@ -25,14 +41,14 @@ interface RoadmapModule {
           <h1>Learning Roadmap</h1>
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:8px;">
-          <span class="m3-pill m3-pill-success">✓ Completed (4)</span>
-          <span class="m3-pill m3-pill-error">✎ In Progress (4)</span>
-          <span class="m3-pill m3-pill-primary">○ Up Next (3)</span>
+          <span class="m3-pill m3-pill-success">✓ Completed ({{ completedCount() }})</span>
+          <span class="m3-pill m3-pill-primary">✎ In Progress ({{ inProgressCount() }})</span>
+          <span class="m3-pill m3-pill-warning">○ Not Started ({{ notStartedCount() }})</span>
         </div>
       </div>
 
       <div class="roadmap-grid">
-        @for (m of modules; track m.num) {
+        @for (m of modules(); track m.num) {
           <div class="paper-card roadmap-card">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
               <div>
@@ -95,17 +111,21 @@ interface RoadmapModule {
   `],
 })
 export class RoadmapComponent {
-  readonly modules: RoadmapModule[] = [
-    { num: '01', name: 'JavaScript Core', status: 'Completed', pct: 100, difficulty: 'Medium', questions: 18, hours: '4h', color: '#34D399' },
-    { num: '02', name: 'TypeScript', status: 'Completed', pct: 100, difficulty: 'Medium', questions: 12, hours: '3h', color: '#34D399' },
-    { num: '03', name: 'Browser APIs', status: 'Completed', pct: 90, difficulty: 'Easy', questions: 10, hours: '2h', color: '#34D399' },
-    { num: '04', name: 'Angular', status: 'In Progress', pct: 75, difficulty: 'Hard', questions: 20, hours: '6h', color: '#2CD3E1' },
-    { num: '05', name: 'RxJS', status: 'In Progress', pct: 60, difficulty: 'Hard', questions: 14, hours: '4.5h', color: '#2CD3E1' },
-    { num: '06', name: 'HTML & CSS', status: 'Completed', pct: 100, difficulty: 'Easy', questions: 8, hours: '1.5h', color: '#34D399' },
-    { num: '07', name: 'Web Performance', status: 'In Progress', pct: 45, difficulty: 'Medium', questions: 10, hours: '3h', color: '#FBBF5A' },
-    { num: '08', name: 'Software Architecture', status: 'Up Next', pct: 20, difficulty: 'Hard', questions: 12, hours: '5h', color: '#8C7CF0' },
-    { num: '09', name: 'Design Patterns', status: 'Up Next', pct: 15, difficulty: 'Medium', questions: 9, hours: '3h', color: '#8C7CF0' },
-    { num: '10', name: 'Testing', status: 'Up Next', pct: 30, difficulty: 'Medium', questions: 10, hours: '2.5h', color: '#8C7CF0' },
-    { num: '11', name: 'Problem Solving', status: 'In Progress', pct: 55, difficulty: 'Hard', questions: 15, hours: '5h', color: '#FBBF5A' },
-  ];
+  readonly modules = computed<RoadmapModule[]>(() => {
+    const scoreMap = new Map(this.db.topicScores().map((t) => [t.topic, t.score]));
+    return BASE_MODULES.map((m) => {
+      const pct = scoreMap.get(m.topicKey) ?? 0;
+      const status: RoadmapModule['status'] =
+        pct >= 80 ? 'Completed' : pct > 0 ? 'In Progress' : 'Not Started';
+      const color =
+        status === 'Completed' ? '#34D399' : status === 'In Progress' ? '#2CD3E1' : '#8C7CF0';
+      return { ...m, pct, status, color };
+    });
+  });
+
+  readonly completedCount = computed(() => this.modules().filter((m) => m.status === 'Completed').length);
+  readonly inProgressCount = computed(() => this.modules().filter((m) => m.status === 'In Progress').length);
+  readonly notStartedCount = computed(() => this.modules().filter((m) => m.status === 'Not Started').length);
+
+  constructor(private readonly db: LocalDbService) {}
 }

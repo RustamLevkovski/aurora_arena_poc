@@ -1,4 +1,4 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, effect, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FirebaseService } from './firebase.service';
 import {
@@ -10,15 +10,15 @@ import {
   UserProfile,
 } from '../models/aurora.models';
 
-const STORAGE_KEY = 'aurora_arena_poc_db_v1';
+const STORAGE_PREFIX = 'aurora_arena_user_v2_';
 export const API_BASE = 'http://localhost:3000/api';
 
-const DEFAULT_USER: UserProfile = {
-  id: 'usr_ana',
-  email: 'ana.kovalenko@epam.com',
-  name: 'Ana Kovalenko',
-  role: 'ADMIN',
-  accessToken: 'poc_local_token',
+const EMPTY_USER: UserProfile = {
+  id: 'guest',
+  email: '',
+  name: 'Candidate',
+  role: 'CANDIDATE',
+  accessToken: '',
 };
 
 const FALLBACK_QUESTIONS: Question[] = [
@@ -174,13 +174,21 @@ const FALLBACK_QUESTIONS: Question[] = [
 
 @Injectable({ providedIn: 'root' })
 export class LocalDbService {
-  private readonly state = signal<LocalDbState>(this.loadFromStorage());
+  private activeUid = 'guest';
+  private readonly state = signal<LocalDbState>(this.createEmptyState(EMPTY_USER));
 
   readonly currentUser = computed(() => this.state().currentUser);
   readonly questions = computed(() => this.state().questions);
   readonly flashcardProgress = computed(() => this.state().flashcardProgress);
   readonly quizAttempts = computed(() => this.state().quizAttempts);
   readonly pressureSessions = computed(() => this.state().pressureSessions);
+
+  readonly hasAnyProgress = computed(
+    () =>
+      Object.keys(this.flashcardProgress()).length > 0 ||
+      this.quizAttempts().length > 0 ||
+      this.pressureSessions().length > 0,
+  );
 
   readonly topicScores = computed(() => {
     const topics = ['JS Core', 'Frontend', 'Backend', 'Databases', 'Security'];
@@ -202,37 +210,28 @@ export class LocalDbService {
       if (base[ps.topic]) base[ps.topic].push(ps.overallPercent);
     }
 
-    const defaults: Record<string, number> = {
-      'JS Core': 82,
-      Frontend: 78,
-      Backend: 74,
-      Databases: 64,
-      Security: 46,
-    };
-
     return topics.map((topic) => {
       const vals = base[topic];
       const score =
         vals.length > 0
           ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)
-          : defaults[topic];
+          : 0;
       return { topic, score };
     });
   });
 
-  // Composite Readiness = 20% Flashcards + 35% Quiz + 45% Pressure Room
+  // Composite Readiness = 20% Flashcards + 35% Quiz + 45% Pressure Room (starts at 0% for new users)
   readonly readinessScore = computed(() => {
     const fcValues = Object.values(this.flashcardProgress());
     const fcScore =
       fcValues.length > 0
         ? Math.round(
-            (fcValues.reduce(
+            fcValues.reduce(
               (acc, f) => acc + (f.status === 'Mastered' ? 100 : 55),
               0,
-            ) /
-              fcValues.length),
+            ) / fcValues.length,
           )
-        : 72;
+        : 0;
 
     const quizzes = this.quizAttempts();
     const quizScore =
@@ -240,7 +239,7 @@ export class LocalDbService {
         ? Math.round(
             quizzes.reduce((a, b) => a + b.percentage, 0) / quizzes.length,
           )
-        : 75;
+        : 0;
 
     const sessions = this.pressureSessions();
     const pressureScore =
@@ -248,7 +247,7 @@ export class LocalDbService {
         ? Math.round(
             sessions.reduce((a, b) => a + b.overallPercent, 0) / sessions.length,
           )
-        : 65;
+        : 0;
 
     return Math.round(fcScore * 0.2 + quizScore * 0.35 + pressureScore * 0.45);
   });
@@ -259,6 +258,102 @@ export class LocalDbService {
   ) {
     this.syncQuestionsFromBackend();
     void this.syncQuestionsFromFirestore();
+
+    // Reactively scope all user progress to the authenticated Firebase UID
+    effect(() => {
+      const fbUser = this.fb.firebaseUser();
+      const role = this.fb.userRole();
+
+      if (!fbUser) {
+        this.activeUid = 'guest';
+        this.state.set({
+          ...this.createEmptyState(EMPTY_USER),
+          questions: this.state().questions,
+        });
+        return;
+      }
+
+      const profile: UserProfile = {
+        id: fbUser.uid,
+        email: fbUser.email || '',
+        name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Candidate',
+        role,
+        accessToken: 'firebase_id_token',
+      };
+
+      if (this.activeUid !== fbUser.uid) {
+        this.activeUid = fbUser.uid;
+        const loaded = this.loadFromStorageForUid(fbUser.uid, profile);
+        loaded.questions = this.state().questions;
+        this.state.set(loaded);
+        void this.hydrateUserProgressFromFirestore(fbUser.uid);
+      } else {
+        this.persist({ ...this.state(), currentUser: profile });
+      }
+    });
+  }
+
+  private createEmptyState(user: UserProfile): LocalDbState {
+    return {
+      currentUser: user,
+      questions: FALLBACK_QUESTIONS,
+      flashcardProgress: {},
+      quizAttempts: [],
+      pressureSessions: [],
+    };
+  }
+
+  private storageKey(uid: string): string {
+    return `${STORAGE_PREFIX}${uid}`;
+  }
+
+  private loadFromStorageForUid(uid: string, profile: UserProfile): LocalDbState {
+    try {
+      const raw = localStorage.getItem(this.storageKey(uid));
+      if (raw) {
+        const parsed = JSON.parse(raw) as LocalDbState;
+        return {
+          ...parsed,
+          currentUser: profile,
+          flashcardProgress: parsed.flashcardProgress || {},
+          quizAttempts: Array.isArray(parsed.quizAttempts) ? parsed.quizAttempts : [],
+          pressureSessions: Array.isArray(parsed.pressureSessions) ? parsed.pressureSessions : [],
+        };
+      }
+    } catch {
+      // ignore corrupted storage
+    }
+    return this.createEmptyState(profile);
+  }
+
+  private async hydrateUserProgressFromFirestore(uid: string): Promise<void> {
+    const [flashcards, quizzes, sessions] = await Promise.all([
+      this.fb.loadUserFlashcards(),
+      this.fb.loadUserQuizAttempts(),
+      this.fb.loadUserPressureSessions(),
+    ]);
+    if (this.activeUid !== uid) return;
+
+    const current = this.state();
+    const mergedFlashcards = { ...current.flashcardProgress, ...flashcards };
+    const existingQuizIds = new Set(current.quizAttempts.map((q) => q.id));
+    const mergedQuizzes = [
+      ...current.quizAttempts,
+      ...quizzes.filter((q) => !existingQuizIds.has(q.id)),
+    ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+    const existingSessionIds = new Set(current.pressureSessions.map((s) => s.id));
+    const mergedSessions = [
+      ...current.pressureSessions,
+      ...sessions.filter((s) => !existingSessionIds.has(s.id)),
+    ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+    this.persist({
+      ...current,
+      flashcardProgress: mergedFlashcards,
+      quizAttempts: mergedQuizzes,
+      pressureSessions: mergedSessions,
+    });
   }
 
   async syncQuestionsFromFirestore(): Promise<void> {
@@ -268,43 +363,21 @@ export class LocalDbService {
       const customLocal = this.state().questions.filter(
         (q) => !existingIds.has(q.id),
       );
-      this.persist({
+      this.state.set({
         ...this.state(),
         questions: [...cloudQuestions, ...customLocal],
       });
     }
   }
 
-  private loadFromStorage(): LocalDbState {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        return JSON.parse(raw) as LocalDbState;
-      }
-    } catch {
-      // ignore corrupted storage
-    }
-    const initial: LocalDbState = {
-      currentUser: DEFAULT_USER,
-      questions: FALLBACK_QUESTIONS,
-      flashcardProgress: {},
-      quizAttempts: [],
-      pressureSessions: [],
-    };
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
-    } catch {
-      // ignore storage quota errors
-    }
-    return initial;
-  }
-
   private persist(next: LocalDbState): void {
     this.state.set(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // ignore storage quota errors
+    if (this.activeUid && this.activeUid !== 'guest') {
+      try {
+        localStorage.setItem(this.storageKey(this.activeUid), JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
     }
   }
 
@@ -318,7 +391,7 @@ export class LocalDbService {
             const customLocal = this.state().questions.filter(
               (q) => !existingIds.has(q.id),
             );
-            this.persist({
+            this.state.set({
               ...this.state(),
               questions: [...res.items, ...customLocal],
             });
@@ -347,19 +420,23 @@ export class LocalDbService {
     const status: FlashcardProgress['status'] =
       easyStreak >= 2 ? 'Mastered' : 'Studying';
 
+    const record: FlashcardProgress = {
+      questionId,
+      status,
+      easyStreak,
+      lastRating: rating,
+      updatedAt: new Date().toISOString(),
+    };
+
     this.persist({
       ...this.state(),
       flashcardProgress: {
         ...this.state().flashcardProgress,
-        [questionId]: {
-          questionId,
-          status,
-          easyStreak,
-          lastRating: rating,
-          updatedAt: new Date().toISOString(),
-        },
+        [questionId]: record,
       },
     });
+    void this.fb.saveFlashcardProgress(record);
+    void this.fb.updatePresence(this.readinessScore());
   }
 
   saveQuizAttempt(attempt: QuizAttempt): void {
@@ -368,10 +445,12 @@ export class LocalDbService {
       quizAttempts: [attempt, ...this.state().quizAttempts],
     });
     void this.fb.saveQuizAttempt({
+      id: attempt.id,
       score: attempt.percentage,
       totalQuestions: Math.max(1, Math.round(attempt.maxScore)),
       correctCount: Math.max(0, Math.round(attempt.totalScore)),
       topic: attempt.topic,
+      createdAtIso: attempt.createdAt,
     });
     void this.fb.updatePresence(this.readinessScore());
   }
@@ -383,17 +462,33 @@ export class LocalDbService {
     });
     const avg = (session.accuracy + session.depth + session.clarity) / 3;
     void this.fb.savePressureSession({
+      id: session.id,
       questionId: session.questionId,
+      questionTitle: session.questionTitle,
       topic: session.topic,
+      round: session.round,
       transcript: session.answer,
+      accuracy: session.accuracy,
+      depth: session.depth,
+      clarity: session.clarity,
+      overallPercent: session.overallPercent,
       overallScore: Number(avg.toFixed(2)),
+      matchedKeywords: session.matchedKeywords,
+      missedKeywords: session.missedKeywords,
+      feedback: session.feedback,
+      followUpQuestion: session.followUpQuestion,
+      createdAtIso: session.createdAt,
     });
     void this.fb.updatePresence(this.readinessScore());
   }
 
   resetDb(): void {
-    localStorage.removeItem(STORAGE_KEY);
-    this.state.set(this.loadFromStorage());
-    this.syncQuestionsFromBackend();
+    if (this.activeUid && this.activeUid !== 'guest') {
+      localStorage.removeItem(this.storageKey(this.activeUid));
+    }
+    this.state.set({
+      ...this.createEmptyState(this.state().currentUser),
+      questions: this.state().questions,
+    });
   }
 }
