@@ -215,18 +215,18 @@ export class LocalDbService {
     });
   });
 
-  // Composite Readiness = 20% Flashcards + 35% Quiz + 45% Pressure Room (starts at 0% for new users)
-  readonly readinessScore = computed(() => {
+  // Composite Readiness = 20% Flashcards + 35% Quiz + 45% Pressure Room (normalized across completed pillars)
+  readonly readinessBreakdown = computed(() => {
     const fcValues = Object.values(this.flashcardProgress());
     const fcScore =
       fcValues.length > 0
         ? Math.round(
             fcValues.reduce(
-              (acc, f) => acc + (f.status === 'Mastered' ? 100 : 55),
+              (acc, f) => acc + (f.status === 'Mastered' ? 100 : f.lastRating === 'Medium' ? 65 : 35),
               0,
             ) / fcValues.length,
           )
-        : 0;
+        : null;
 
     const quizzes = this.quizAttempts();
     const quizScore =
@@ -234,7 +234,7 @@ export class LocalDbService {
         ? Math.round(
             quizzes.reduce((a, b) => a + b.percentage, 0) / quizzes.length,
           )
-        : 0;
+        : null;
 
     const sessions = this.pressureSessions();
     const pressureScore =
@@ -242,10 +242,41 @@ export class LocalDbService {
         ? Math.round(
             sessions.reduce((a, b) => a + b.overallPercent, 0) / sessions.length,
           )
-        : 0;
+        : null;
 
-    return Math.round(fcScore * 0.2 + quizScore * 0.35 + pressureScore * 0.45);
+    let weightedSum = 0;
+    let activeWeight = 0;
+    let completedPillars = 0;
+
+    if (fcScore !== null) {
+      weightedSum += fcScore * 0.2;
+      activeWeight += 0.2;
+      completedPillars++;
+    }
+    if (quizScore !== null) {
+      weightedSum += quizScore * 0.35;
+      activeWeight += 0.35;
+      completedPillars++;
+    }
+    if (pressureScore !== null) {
+      weightedSum += pressureScore * 0.45;
+      activeWeight += 0.45;
+      completedPillars++;
+    }
+
+    const overall = activeWeight > 0 ? Math.round(weightedSum / activeWeight) : 0;
+
+    return {
+      overall,
+      flashcards: fcScore,
+      quiz: quizScore,
+      pressure: pressureScore,
+      completedPillars,
+      totalPillars: 3,
+    };
   });
+
+  readonly readinessScore = computed(() => this.readinessBreakdown().overall);
 
   constructor(
     private readonly http: HttpClient,

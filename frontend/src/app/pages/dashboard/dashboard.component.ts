@@ -30,23 +30,23 @@ import { LocalDbService } from '../../services/local-db.service';
             {{ db.hasAnyProgress() ? db.readinessScore() + '%' : '0%' }}
           </div>
           <div class="kpi-meta">
-            {{ db.readinessScore() >= 75 ? 'Interview Ready (Target ≥75%)' : db.hasAnyProgress() ? 'In Progress (Target ≥75%)' : 'Not Started' }}
+            {{ db.readinessScore() >= 75 ? 'Interview Ready (Target ≥75%)' : db.hasAnyProgress() ? db.readinessBreakdown().completedPillars + '/3 pillars active' : 'Not Started' }}
           </div>
         </div>
         <div class="kpi-cell">
-          <div class="section-label">Flashcards Rated</div>
-          <div class="kpi-value">{{ flashcardCount() }}</div>
-          <div class="kpi-meta">Leitner recall progress</div>
+          <div class="section-label">Flashcards (20%)</div>
+          <div class="kpi-value">{{ db.readinessBreakdown().flashcards !== null ? db.readinessBreakdown().flashcards + '%' : '—' }}</div>
+          <div class="kpi-meta">{{ flashcardCount() }} rated</div>
         </div>
         <div class="kpi-cell">
-          <div class="section-label">Timed Quizzes</div>
-          <div class="kpi-value">{{ db.quizAttempts().length }}</div>
-          <div class="kpi-meta">Deterministic graded tests</div>
+          <div class="section-label">Timed Quizzes (35%)</div>
+          <div class="kpi-value">{{ db.readinessBreakdown().quiz !== null ? db.readinessBreakdown().quiz + '%' : '—' }}</div>
+          <div class="kpi-meta">{{ db.quizAttempts().length }} topic scores logged</div>
         </div>
         <div class="kpi-cell">
-          <div class="section-label">Pressure Room</div>
-          <div class="kpi-value">{{ db.pressureSessions().length }}</div>
-          <div class="kpi-meta">AI-evaluated voice/text rounds</div>
+          <div class="section-label">Pressure Room (45%)</div>
+          <div class="kpi-value">{{ db.readinessBreakdown().pressure !== null ? db.readinessBreakdown().pressure + '%' : '—' }}</div>
+          <div class="kpi-meta">{{ db.pressureSessions().length }} AI-evaluated rounds</div>
         </div>
       </div>
 
