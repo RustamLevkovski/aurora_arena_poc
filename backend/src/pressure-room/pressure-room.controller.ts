@@ -33,7 +33,7 @@ export class PressureRoomController {
       res.write(`data: ${JSON.stringify(data)}\n\n`);
     };
 
-    const result = this.pressureRoomService.evaluateAnswer(body);
+    const result = await this.pressureRoomService.evaluateAnswer(body);
 
     if (result.promptInjectionDetected) {
       this.telemetry.emit({
@@ -71,6 +71,7 @@ export class PressureRoomController {
     }
 
     writeEvent('rubric_scores', {
+      scoreOutOf10: result.scoreOutOf10,
       accuracy: result.accuracy,
       depth: result.depth,
       clarity: result.clarity,
@@ -78,6 +79,7 @@ export class PressureRoomController {
       matchedKeywords: result.matchedKeywords,
       missedKeywords: result.missedKeywords,
       promptInjectionDetected: result.promptInjectionDetected,
+      evaluatorMode: result.evaluatorMode,
     });
 
     await delay(120);

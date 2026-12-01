@@ -12,7 +12,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { LocalDbService } from '../../services/local-db.service';
 import { GroqSttService } from '../../services/groq-stt.service';
-import { PressureRoomSseService } from '../../services/pressure-room-sse.service';
+import { PressureRoomSseService, RubricEvaluation } from '../../services/pressure-room-sse.service';
 import { Question } from '../../models/aurora.models';
 
 @Component({
@@ -63,11 +63,26 @@ import { Question } from '../../models/aurora.models';
           </mat-form-field>
 
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button mat-stroked-button (click)="useCustomQuestion.set(!useCustomQuestion())">
+              {{ useCustomQuestion() ? 'Use Question Bank' : 'Ask Custom Question' }}
+            </button>
             <button mat-stroked-button (click)="fillSample('partial')">Sample Partial</button>
             <button mat-stroked-button color="primary" (click)="fillSample('strong')">Sample Strong</button>
             <button mat-stroked-button color="warn" (click)="fillSample('injection')">Test Prompt Injection</button>
           </div>
         </div>
+
+        @if (useCustomQuestion()) {
+          <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+            <input
+              type="text"
+              [ngModel]="customQuestionText()"
+              (ngModelChange)="customQuestionText.set($event)"
+              placeholder="e.g. What is JavaScript?"
+              style="flex:1; min-width:240px; padding:10px 14px; border-radius:12px; border:1px solid var(--border); background:var(--base); color:#FFFFFF; font-size:13.5px;"
+            />
+          </div>
+        }
       </mat-card>
 
       <div class="pr-grid">
@@ -75,11 +90,11 @@ import { Question } from '../../models/aurora.models';
         <mat-card class="m3-card-elevated" style="padding: 26px; display:flex; flex-direction:column; justify-content:space-between; gap:18px;">
           <div>
             <div style="display:flex; gap:8px; align-items:center; margin-bottom:12px;">
-              <span class="m3-pill m3-pill-primary">AI Interviewer · Open-Ended</span>
+              <span class="m3-pill m3-pill-primary">AI Interviewer · {{ useCustomQuestion() ? 'Custom' : 'Open-Ended' }}</span>
               <span class="m3-pill m3-pill-neutral">Round {{ round() }} of 2</span>
             </div>
             <h2 style="margin: 0; font-size: 17px; font-weight: 600; line-height: 1.45;">
-              "{{ round() === 2 && followUpQuestion() ? followUpQuestion() : activeQuestion()?.title }}"
+              "{{ activePromptText() }}"
             </h2>
           </div>
 
@@ -224,6 +239,25 @@ import { Question } from '../../models/aurora.models';
             </div>
 
             @if (rubric()) {
+              <!-- Prominent AI Score / 10 Banner -->
+              <div class="neu-in" style="padding:16px 18px; margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:14px;">
+                <div>
+                  <div class="section-label">AI Evaluation Score</div>
+                  <div style="font-size:12px; color:var(--muted); margin-top:4px;">
+                    Engine: <strong style="color:var(--text);">{{ rubric()!.evaluatorMode === 'GROQ_AI' ? 'Groq Llama 3.3 70B' : rubric()!.evaluatorMode === 'BACKEND_SSE' ? 'Backend AI SSE' : 'Local Fallback' }}</strong>
+                  </div>
+                </div>
+                <div style="display:flex; align-items:baseline; gap:4px;">
+                  <span
+                    style="font-size:36px; font-weight:800; line-height:1;"
+                    [style.color]="rubric()!.scoreOutOf10 >= 8 ? 'var(--emerald)' : rubric()!.scoreOutOf10 >= 5 ? 'var(--amber)' : 'var(--coral)'"
+                  >
+                    {{ rubric()!.scoreOutOf10 }}
+                  </span>
+                  <span style="font-size:16px; font-weight:700; color:var(--muted);">/ 10</span>
+                </div>
+              </div>
+
               <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
                 <div class="rubric-row">
                   <span>Technical Accuracy</span>
@@ -241,7 +275,7 @@ import { Question } from '../../models/aurora.models';
 
               <div style="padding-top:14px; border-top:1px solid var(--border); display:flex; flex-direction:column; gap:10px; font-size:12px;">
                 <div>
-                  <strong style="display:block; margin-bottom:6px;">Key Concepts (appHighlightKeywords)</strong>
+                  <strong style="display:block; margin-bottom:6px;">Key Concepts (AI Extracted)</strong>
                   <div style="display:flex; flex-wrap:wrap; gap:6px;">
                     @for (kw of rubric()!.missedKeywords; track kw) {
                       <span class="kw-miss">○ {{ kw }}</span>
@@ -253,8 +287,8 @@ import { Question } from '../../models/aurora.models';
                 </div>
 
                 <div style="padding:10px 14px; border-radius:12px; background:var(--surface-subtle); border:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
-                  <span>Round Score · <strong>{{ activeQuestion()?.topic }}</strong></span>
-                  <strong style="color:var(--success);">{{ rubric()!.overallPercent }}% (Saved to localStorage)</strong>
+                  <span>Round Score · <strong>{{ activeQuestion()?.topic || 'JS Core' }}</strong></span>
+                  <strong style="color:var(--success);">{{ rubric()!.scoreOutOf10 }}/10 ({{ rubric()!.overallPercent }}% · Synced to Firebase)</strong>
                 </div>
               </div>
             }
@@ -380,6 +414,8 @@ export class PressureRoomComponent {
 
   readonly round = signal<number>(1);
   readonly keyboardOnly = signal<boolean>(false);
+  readonly useCustomQuestion = signal<boolean>(false);
+  readonly customQuestionText = signal<string>('What is JavaScript?');
   readonly editingKey = signal<boolean>(false);
   readonly keyDraft = signal<string>('');
   readonly transcript = signal<string>('');
@@ -389,14 +425,17 @@ export class PressureRoomComponent {
   readonly errorMsg = signal<string>('');
   readonly promptInjectionAlert = signal<boolean>(false);
   readonly followUpQuestion = signal<string>('');
-  readonly rubric = signal<{
-    accuracy: number;
-    depth: number;
-    clarity: number;
-    overallPercent: number;
-    matchedKeywords: string[];
-    missedKeywords: string[];
-  } | null>(null);
+  readonly rubric = signal<RubricEvaluation | null>(null);
+
+  activePromptText(): string {
+    if (this.round() === 2 && this.followUpQuestion()) {
+      return this.followUpQuestion();
+    }
+    if (this.useCustomQuestion() && this.customQuestionText().trim()) {
+      return this.customQuestionText().trim();
+    }
+    return this.activeQuestion()?.title || '';
+  }
 
   constructor(
     public readonly db: LocalDbService,
@@ -464,7 +503,8 @@ export class PressureRoomComponent {
 
   async submitAnswer(): Promise<void> {
     const q = this.activeQuestion();
-    if (!q || !this.transcript().trim()) return;
+    const promptText = this.activePromptText();
+    if (!promptText || !this.transcript().trim()) return;
 
     this.groq.cancel();
     this.isStreaming.set(true);
@@ -472,22 +512,33 @@ export class PressureRoomComponent {
     this.rubric.set(null);
     this.errorMsg.set('');
     this.promptInjectionAlert.set(false);
-    this.streamMeta.set('Connecting SSE...');
+    this.streamMeta.set(this.groq.hasApiKey() ? 'Evaluating with Groq Llama 3.3 70B…' : 'Connecting SSE...');
 
     let finalFollowUp = '';
-    let finalRubric: any = null;
+    let finalRubric: RubricEvaluation | null = null;
 
     await this.sse.evaluateStream(
       {
-        questionId: q.id,
+        questionId: this.useCustomQuestion() ? 'custom' : q?.id || 'custom',
+        questionTitle: promptText,
         answer: this.transcript(),
         round: this.round(),
-        customQuestion: q,
+        customQuestion: this.useCustomQuestion()
+          ? {
+              id: 'custom',
+              topic: 'JS Core',
+              difficulty: 'Medium',
+              type: 'OPEN_ENDED',
+              title: promptText,
+              rubricKeywords: [],
+              status: 'PUBLISHED',
+            }
+          : q,
       },
       this.db.currentUser().accessToken || 'poc_token',
       {
         onAck: (ack) => {
-          this.streamMeta.set(`RAG ${ack.ragMs}ms · Streaming`);
+          this.streamMeta.set(`${ack.mode || 'AI'} · RAG ${ack.ragMs}ms · Streaming`);
         },
         onChunk: (chunk) => {
           this.streamedFeedback.update((prev) => prev + chunk);
@@ -507,12 +558,9 @@ export class PressureRoomComponent {
           if (finalRubric) {
             this.db.savePressureSession({
               id: `ps_${Date.now()}`,
-              questionId: q.id,
-              questionTitle:
-                this.round() === 2 && this.followUpQuestion()
-                  ? this.followUpQuestion()
-                  : q.title,
-              topic: q.topic,
+              questionId: this.useCustomQuestion() ? 'custom' : q?.id || 'custom',
+              questionTitle: promptText,
+              topic: this.useCustomQuestion() ? 'JS Core' : q?.topic || 'JS Core',
               round: this.round(),
               answer: this.transcript(),
               accuracy: finalRubric.accuracy,
@@ -526,7 +574,7 @@ export class PressureRoomComponent {
               createdAt: new Date().toISOString(),
             });
             this.snack.open(
-              `Round ${this.round()} saved to localStorage · Readiness updated!`,
+              `Round ${this.round()} graded ${finalRubric.scoreOutOf10}/10 · Synced to Firebase!`,
               'OK',
               { duration: 3000 },
             );
@@ -535,9 +583,7 @@ export class PressureRoomComponent {
         onError: (err) => {
           this.isStreaming.set(false);
           this.streamMeta.set('Error');
-          this.errorMsg.set(
-            `${err}. Make sure the NestJS backend is running on http://localhost:3000.`,
-          );
+          this.errorMsg.set(err);
         },
       },
     );
