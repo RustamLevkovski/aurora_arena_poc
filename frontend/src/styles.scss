@@ -295,7 +295,7 @@ select { color: var(--text) !important; }
   color: var(--muted);
 }
 
-/* Option cards: extruded idle, inset selected */
+/* Option cards: extruded idle, inset selected — pure white option text */
 .option-card {
   display: flex;
   align-items: flex-start;
@@ -304,14 +304,32 @@ select { color: var(--text) !important; }
   border-radius: 14px;
   border: none;
   background: var(--base);
-  color: var(--text);
+  color: #FFFFFF;
   box-shadow: var(--shadow-out-sm);
   cursor: pointer;
   transition: box-shadow 150ms ease, color 150ms ease;
 }
-.option-card:hover { color: var(--cyan); }
+.option-card .mdc-label,
+.option-card .mdc-form-field,
+.option-card .mat-mdc-radio-button,
+.option-card .mat-mdc-checkbox {
+  color: #FFFFFF !important;
+  --mdc-form-field-label-text-color: #FFFFFF;
+  --mdc-radio-unselected-icon-color: rgba(255, 255, 255, 0.75);
+  --mdc-radio-unselected-hover-icon-color: #FFFFFF;
+  --mdc-radio-selected-icon-color: var(--cyan);
+  --mdc-checkbox-unselected-icon-color: rgba(255, 255, 255, 0.75);
+  --mdc-checkbox-unselected-hover-icon-color: #FFFFFF;
+  --mdc-checkbox-selected-icon-color: var(--cyan);
+}
+.option-card:hover,
+.option-card:hover .mdc-label { color: #FFFFFF !important; }
 .option-card.selected {
   box-shadow: var(--shadow-in);
-  color: var(--cyan);
+  color: #FFFFFF;
+  font-weight: 700;
+}
+.option-card.selected .mdc-label {
+  color: #FFFFFF !important;
   font-weight: 700;
 }

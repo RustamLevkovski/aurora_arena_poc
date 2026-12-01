@@ -59,7 +59,9 @@ import { UserRole } from '../../models/aurora.models';
 
         <mat-card class="m3-card-elevated" style="padding:20px;">
           <div class="section-label">Avg Readiness</div>
-          <div style="font-size:24px; font-weight:800; color:var(--amber); margin-top:6px;">{{ avgReadiness() }}%</div>
+          <div style="font-size:24px; font-weight:800; color:var(--amber); margin-top:6px;">
+            {{ members().length > 0 ? avgReadiness() + '%' : '—' }}
+          </div>
           <div style="font-size:12px; color:var(--muted); margin-top:4px;">RTDB presence synced</div>
         </mat-card>
       </div>

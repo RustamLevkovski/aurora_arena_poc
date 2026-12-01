@@ -20,8 +20,10 @@ import { LocalDbService } from '../../services/local-db.service';
       <div class="stats-row">
         <div class="paper-card stat-box">
           <div class="section-label">Readiness Score</div>
-          <div class="stat-val">{{ db.readinessScore() }}%</div>
-          <div class="font-hand" style="font-size:15px; color:var(--brown);">Target ≥ 75% Interview Ready</div>
+          <div class="stat-val">{{ db.hasAnyProgress() ? db.readinessScore() + '%' : '—' }}</div>
+          <div class="font-hand" style="font-size:15px; color:var(--brown);">
+            {{ db.hasAnyProgress() ? 'Target ≥ 75% Interview Ready' : 'No data yet' }}
+          </div>
         </div>
         <div class="paper-card stat-box">
           <div class="section-label">Sessions Logged</div>
@@ -47,23 +49,30 @@ import { LocalDbService } from '../../services/local-db.service';
       <div class="analytics-grid">
         <div class="paper-card" style="padding:22px;">
           <h2 style="margin:0 0 16px; font-size:16px; font-weight:700;">Performance by Technology</h2>
-          <div style="display:flex; flex-direction:column; gap:14px;">
-            @for (t of db.topicScores(); track t.topic) {
-              <div>
-                <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:600; margin-bottom:5px;">
-                  <span>{{ t.topic }}</span>
-                  <span class="mono" style="color:var(--brown);">{{ t.score }}%</span>
+          @if (db.hasAnyProgress()) {
+            <div style="display:flex; flex-direction:column; gap:14px;">
+              @for (t of db.topicScores(); track t.topic) {
+                <div>
+                  <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:600; margin-bottom:5px;">
+                    <span>{{ t.topic }}</span>
+                    <span class="mono" style="color:var(--brown);">{{ t.score > 0 ? t.score + '%' : '—' }}</span>
+                  </div>
+                  <div class="sketch-track" style="height:12px;">
+                    <div
+                      style="height:100%;"
+                      [style.width.%]="t.score"
+                      [style.background]="t.score >= 75 ? '#34D399' : t.score >= 55 ? '#2CD3E1' : '#FF7A85'"
+                    ></div>
+                  </div>
                 </div>
-                <div class="sketch-track" style="height:12px;">
-                  <div
-                    style="height:100%;"
-                    [style.width.%]="t.score"
-                    [style.background]="t.score >= 75 ? '#34D399' : t.score >= 55 ? '#2CD3E1' : '#FF7A85'"
-                  ></div>
-                </div>
-              </div>
-            }
-          </div>
+              }
+            </div>
+          } @else {
+            <div class="neu-in" style="padding:24px; text-align:center; color:var(--muted); font-size:13px; line-height:1.6;">
+              No technology metrics yet (<span class="mono">null</span>).<br />
+              Rate a flashcard, submit a quiz, or finish a Pressure Room round to populate per-topic scores.
+            </div>
+          }
         </div>
 
         <div class="paper-card" style="padding:22px;">

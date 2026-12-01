@@ -256,6 +256,12 @@ export class LocalDbService {
     private readonly http: HttpClient,
     private readonly fb: FirebaseService,
   ) {
+    // Purge legacy v1 global keys so stale mock state never leaks into real user sessions
+    try {
+      localStorage.removeItem('aurora_arena_poc_db_v1');
+      localStorage.removeItem('aurora_study_notes_v1');
+    } catch {}
+
     this.syncQuestionsFromBackend();
     void this.syncQuestionsFromFirestore();
 
