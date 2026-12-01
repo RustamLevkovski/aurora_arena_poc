@@ -481,7 +481,7 @@ export class LocalDbService {
       },
     });
     void this.fb.saveFlashcardProgress(record);
-    void this.fb.updatePresence(this.readinessScore());
+    this.syncReadinessToCloud();
   }
 
   saveQuizAttempt(attempt: QuizAttempt): void {
@@ -497,7 +497,7 @@ export class LocalDbService {
       topic: attempt.topic,
       createdAtIso: attempt.createdAt,
     });
-    void this.fb.updatePresence(this.readinessScore());
+    this.syncReadinessToCloud();
   }
 
   savePressureSession(session: PressureSession): void {
@@ -524,7 +524,16 @@ export class LocalDbService {
       followUpQuestion: session.followUpQuestion,
       createdAtIso: session.createdAt,
     });
-    void this.fb.updatePresence(this.readinessScore());
+    this.syncReadinessToCloud();
+  }
+
+  private syncReadinessToCloud(): void {
+    const score = this.readinessScore();
+    void this.fb.updatePresence(score);
+    const fbUser = this.fb.firebaseUser();
+    if (fbUser) {
+      void this.fb.syncUserProfile(fbUser, undefined, score);
+    }
   }
 
   resetDb(): void {

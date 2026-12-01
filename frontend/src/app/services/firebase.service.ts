@@ -65,6 +65,20 @@ export interface CohortMemberRecord {
   readinessScore: number;
   weakestTopic: string;
   cohort: string;
+  locked?: boolean;
+  latestMentorNote?: string;
+  latestMentorScore?: number;
+  latestMentorName?: string;
+}
+
+export interface AuditLogRecord {
+  id: string;
+  actorEmail: string;
+  actorRole: UserRole;
+  action: string;
+  target: string;
+  details: string;
+  createdAtIso: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -214,7 +228,133 @@ export class FirebaseService {
     if (this.firebaseUser()?.uid === uid) {
       this.userRole.set(role);
     }
+    await this.writeAuditLog('ROLE_CHANGE', uid, `Updated role to ${role}`);
     this.lastSyncStatus.set(`Role updated to ${role}`);
+  }
+
+  async setUserLocked(uid: string, locked: boolean): Promise<void> {
+    await setDoc(doc(this.firestore, 'users', uid), { locked, updatedAt: serverTimestamp() }, { merge: true });
+    await this.writeAuditLog(locked ? 'ACCOUNT_LOCKED' : 'ACCOUNT_UNLOCKED', uid, `Account ${locked ? 'locked' : 'unlocked'} by admin`);
+  }
+
+  async revokeUserSession(uid: string, targetEmail: string): Promise<void> {
+    await rtdbSet(rtdbRef(this.rtdb, `revoked/${uid}`), {
+      revokedAt: Date.now(),
+      revokedBy: this.firebaseUser()?.email || 'admin',
+    });
+    await this.writeAuditLog('SESSION_REVOKED', targetEmail || uid, 'Immediate RTDB token/session revocation triggered');
+  }
+
+  async loadAllRegisteredUsers(): Promise<CohortMemberRecord[]> {
+    try {
+      const snap = await getDocs(collection(this.firestore, 'users'));
+      return snap.docs.map((d) => {
+        const v = d.data() as Record<string, any>;
+        return {
+          id: d.id,
+          name: String(v['name'] || 'Candidate'),
+          email: String(v['email'] || ''),
+          role: (v['role'] as UserRole) || 'CANDIDATE',
+          readinessScore: Number(v['readinessScore'] || 0),
+          weakestTopic: String(v['weakestTopic'] || '—'),
+          cohort: String(v['cohort'] || 'C-01'),
+          locked: Boolean(v['locked']),
+          latestMentorNote: v['latestMentorNote'] ? String(v['latestMentorNote']) : undefined,
+          latestMentorScore: typeof v['latestMentorScore'] === 'number' ? v['latestMentorScore'] : undefined,
+          latestMentorName: v['latestMentorName'] ? String(v['latestMentorName']) : undefined,
+        };
+      });
+    } catch {
+      return [];
+    }
+  }
+
+  async saveMentorFeedback(targetUid: string, targetName: string, score: number, note: string): Promise<void> {
+    const mentor = this.firebaseUser();
+    const mentorName = mentor?.displayName || mentor?.email || 'Mentor';
+    const createdAtIso = new Date().toISOString();
+
+    await addDoc(collection(this.firestore, 'users', targetUid, 'mentorFeedback'), {
+      mentorUid: mentor?.uid || 'mentor',
+      mentorName,
+      score,
+      note,
+      createdAtIso,
+      createdAt: serverTimestamp(),
+    });
+
+    await setDoc(
+      doc(this.firestore, 'users', targetUid),
+      {
+        latestMentorNote: note,
+        latestMentorScore: score,
+        latestMentorName: mentorName,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true },
+    );
+
+    await this.writeAuditLog('MENTOR_FEEDBACK', targetName, `KC Score ${score}/5: ${note.slice(0, 80)}`);
+    this.lastSyncStatus.set(`Feedback saved for ${targetName}`);
+  }
+
+  async loadMyLatestMentorFeedback(): Promise<{ score: number; note: string; mentorName: string } | null> {
+    const user = this.firebaseUser();
+    if (!user) return null;
+    try {
+      const snap = await getDoc(doc(this.firestore, 'users', user.uid));
+      if (!snap.exists()) return null;
+      const v = snap.data() as Record<string, any>;
+      if (!v['latestMentorNote']) return null;
+      return {
+        score: Number(v['latestMentorScore'] || 0),
+        note: String(v['latestMentorNote']),
+        mentorName: String(v['latestMentorName'] || 'Mentor'),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async updateQuestionStatus(questionId: string, status: 'DRAFT' | 'PUBLISHED'): Promise<void> {
+    await setDoc(doc(this.firestore, 'questions', questionId), { status, updatedAt: serverTimestamp() }, { merge: true });
+    await this.writeAuditLog('QUESTION_STATUS', questionId, `Question set to ${status}`);
+  }
+
+  async writeAuditLog(action: string, target: string, details: string): Promise<void> {
+    try {
+      const actor = this.firebaseUser();
+      await addDoc(collection(this.firestore, 'auditLogs'), {
+        actorEmail: actor?.email || 'system',
+        actorRole: this.userRole(),
+        action,
+        target,
+        details,
+        createdAtIso: new Date().toISOString(),
+        createdAt: serverTimestamp(),
+      });
+    } catch {}
+  }
+
+  async loadAuditLogs(): Promise<AuditLogRecord[]> {
+    try {
+      const q = query(collection(this.firestore, 'auditLogs'), orderBy('createdAt', 'desc'));
+      const snap = await getDocs(q);
+      return snap.docs.slice(0, 40).map((d) => {
+        const v = d.data() as Record<string, any>;
+        return {
+          id: d.id,
+          actorEmail: String(v['actorEmail'] || 'system'),
+          actorRole: (v['actorRole'] as UserRole) || 'ADMIN',
+          action: String(v['action'] || 'EVENT'),
+          target: String(v['target'] || '—'),
+          details: String(v['details'] || ''),
+          createdAtIso: String(v['createdAtIso'] || ''),
+        };
+      });
+    } catch {
+      return [];
+    }
   }
 
   async loadCohortMembers(): Promise<CohortMemberRecord[]> {

@@ -24,6 +24,16 @@ import { GroqSttService } from '../../services/groq-stt.service';
         </div>
       </div>
 
+      @if (mentorFeedback(); as fbNote) {
+        <div class="saas-panel" style="padding:14px 18px; margin-bottom:20px; border-left:3px solid var(--violet) !important; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+          <div>
+            <div class="section-label" style="color:var(--violet) !important;">Latest Mentor Feedback · {{ fbNote.mentorName }}</div>
+            <div style="font-size:13.5px; color:var(--text-strong); margin-top:3px;">{{ fbNote.note }}</div>
+          </div>
+          <span class="m3-pill m3-pill-primary mono">KC {{ fbNote.score }} / 5</span>
+        </div>
+      }
+
       <!-- Flat 4-Column KPI Strip -->
       <div class="kpi-strip">
         <div class="kpi-cell">
@@ -244,6 +254,7 @@ import { GroqSttService } from '../../services/groq-stt.service';
 export class DashboardComponent implements OnInit {
   readonly generatingPlan = signal<boolean>(false);
   readonly studyPlan = signal<{ summary: string; steps: string[]; generatedAt: string; source: string } | null>(null);
+  readonly mentorFeedback = signal<{ score: number; note: string; mentorName: string } | null>(null);
 
   readonly flashcardCount = computed(
     () => Object.keys(this.db.flashcardProgress()).length,
@@ -277,10 +288,12 @@ export class DashboardComponent implements OnInit {
   ) {}
 
   async ngOnInit(): Promise<void> {
-    const saved = await this.fb.loadStudyPlan();
-    if (saved) {
-      this.studyPlan.set(saved);
-    }
+    const [saved, fbNote] = await Promise.all([
+      this.fb.loadStudyPlan(),
+      this.fb.loadMyLatestMentorFeedback(),
+    ]);
+    if (saved) this.studyPlan.set(saved);
+    if (fbNote) this.mentorFeedback.set(fbNote);
   }
 
   async generateStudyPlan(): Promise<void> {

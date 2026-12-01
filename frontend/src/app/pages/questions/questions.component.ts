@@ -279,6 +279,7 @@ export class QuestionsComponent {
     const t = this.typeFilter();
     return this.db.questions().filter(
       (q) =>
+        q.status !== 'DRAFT' &&
         (q.title.toLowerCase().includes(s) || q.topic.toLowerCase().includes(s)) &&
         (t === 'ALL' || q.type === t),
     );
