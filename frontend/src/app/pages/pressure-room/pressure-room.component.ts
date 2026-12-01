@@ -12,6 +12,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { LocalDbService } from '../../services/local-db.service';
 import { WebSpeechService } from '../../services/web-speech.service';
+import { WhisperSttService } from '../../services/whisper-stt.service';
 import { PressureRoomSseService } from '../../services/pressure-room-sse.service';
 import { PressHoldDirective } from '../../directives/press-hold.directive';
 import { Question } from '../../models/aurora.models';
@@ -86,35 +87,108 @@ import { Question } from '../../models/aurora.models';
           </div>
 
           @if (!keyboardOnly()) {
-            <div style="display:flex; flex-direction:column; align-items:center; gap:10px; padding:12px 0;">
-              <button
-                type="button"
-                appPressHold
-                (holdStart)="startVoice()"
-                (holdEnd)="stopVoice()"
-                (click)="toggleVoiceClick()"
-                class="mic-circle"
-                [class.mic-pulse]="speech.isListening()"
-              >
-                <mat-icon style="font-size:28px; width:28px; height:28px;">
-                  {{ speech.isListening() ? 'graphic_eq' : 'mic' }}
-                </mat-icon>
-                <span>{{ speech.isListening() ? 'LISTENING' : 'HOLD / CLICK' }}</span>
-              </button>
-
-              <div style="font-size:12px; color:var(--muted); text-align:center;">
-                Web Speech API (Chrome/Edge) · Hold or click mic to speak
+            <div style="display:flex; flex-direction:column; align-items:center; gap:12px; padding:10px 0;">
+              <!-- STT Engine Toggle -->
+              <div class="neu-in" style="display:grid; grid-template-columns:1fr 1fr; padding:4px; width:100%; max-width:340px;">
+                <button
+                  type="button"
+                  (click)="setSttEngine('whisper')"
+                  style="padding:7px 10px; border:none; border-radius:10px; font-size:11.5px; font-weight:700; cursor:pointer;"
+                  [style.background]="sttEngine() === 'whisper' ? 'var(--base)' : 'transparent'"
+                  [style.box-shadow]="sttEngine() === 'whisper' ? 'var(--shadow-out-sm)' : 'none'"
+                  [style.color]="sttEngine() === 'whisper' ? 'var(--cyan)' : 'var(--muted)'"
+                >
+                  AI Whisper (Free Local)
+                </button>
+                <button
+                  type="button"
+                  (click)="setSttEngine('webspeech')"
+                  style="padding:7px 10px; border:none; border-radius:10px; font-size:11.5px; font-weight:700; cursor:pointer;"
+                  [style.background]="sttEngine() === 'webspeech' ? 'var(--base)' : 'transparent'"
+                  [style.box-shadow]="sttEngine() === 'webspeech' ? 'var(--shadow-out-sm)' : 'none'"
+                  [style.color]="sttEngine() === 'webspeech' ? 'var(--cyan)' : 'var(--muted)'"
+                >
+                  Web Speech (Fast)
+                </button>
               </div>
 
-              @if (speech.interimTranscript()) {
-                <div class="m3-pill m3-pill-primary" style="font-style:italic;">
-                  Live: "{{ speech.interimTranscript() }}"
+              @if (sttEngine() === 'whisper') {
+                <button
+                  type="button"
+                  (click)="toggleWhisperRecord()"
+                  [disabled]="whisper.isTranscribing()"
+                  class="mic-circle"
+                  [class.mic-pulse]="whisper.isRecording()"
+                >
+                  <mat-icon style="font-size:28px; width:28px; height:28px;">
+                    {{ whisper.isRecording() ? 'stop' : whisper.isTranscribing() ? 'hourglass_top' : 'mic' }}
+                  </mat-icon>
+                  <span>
+                    {{ whisper.isRecording() ? 'STOP & TRANSCRIBE' : whisper.isTranscribing() ? 'AI WORKING...' : 'RECORD VOICE' }}
+                  </span>
+                </button>
+
+                <div style="font-size:12px; color:var(--muted); text-align:center;">
+                  In-Browser AI Whisper (<span class="mono">whisper-tiny.en</span> · WASM · 100% Free, No API Key)
                 </div>
-              }
-              @if (!speech.isSupported() || speech.error()) {
-                <div style="font-size:12px; color:var(--warning); background:var(--warning-soft); padding:8px 12px; border-radius:10px; width:100%; box-sizing:border-box;">
-                  {{ speech.error() || 'Web Speech API works best in Chrome/Edge. Keyboard Mode is always available below.' }}
+
+                @if (whisper.isLoadingModel()) {
+                  <div style="width:100%;">
+                    <div style="font-size:11.5px; color:var(--cyan); margin-bottom:4px; text-align:center;">
+                      {{ whisper.modelStatusText() || 'Downloading Whisper AI model (cached after first load)…' }}
+                    </div>
+                    <mat-progress-bar mode="determinate" [value]="whisper.modelProgress()"></mat-progress-bar>
+                  </div>
+                }
+
+                @if (whisper.isTranscribing()) {
+                  <div style="width:100%;">
+                    <div style="font-size:11.5px; color:var(--emerald); margin-bottom:4px; text-align:center;">
+                      Transcribing your answer locally with Whisper AI…
+                    </div>
+                    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+                  </div>
+                }
+
+                @if (whisper.modelReady() && !whisper.isLoadingModel() && !whisper.isTranscribing()) {
+                  <span class="m3-pill m3-pill-success">Whisper AI Ready (Cached)</span>
+                }
+
+                @if (whisper.error()) {
+                  <div style="font-size:12px; color:var(--error); background:var(--error-soft); padding:8px 12px; border-radius:10px; width:100%; box-sizing:border-box;">
+                    {{ whisper.error() }}
+                  </div>
+                }
+              } @else {
+                <button
+                  type="button"
+                  appPressHold
+                  (holdStart)="startVoice()"
+                  (holdEnd)="stopVoice()"
+                  (click)="toggleVoiceClick()"
+                  class="mic-circle"
+                  [class.mic-pulse]="speech.isListening()"
+                >
+                  <mat-icon style="font-size:28px; width:28px; height:28px;">
+                    {{ speech.isListening() ? 'graphic_eq' : 'mic' }}
+                  </mat-icon>
+                  <span>{{ speech.isListening() ? 'LISTENING' : 'HOLD / CLICK' }}</span>
+                </button>
+
+                <div style="font-size:12px; color:var(--muted); text-align:center;">
+                  Web Speech API (Chrome/Edge) · Hold or click mic to speak
                 </div>
+
+                @if (speech.interimTranscript()) {
+                  <div class="m3-pill m3-pill-primary" style="font-style:italic;">
+                    Live: "{{ speech.interimTranscript() }}"
+                  </div>
+                }
+                @if (!speech.isSupported() || speech.error()) {
+                  <div style="font-size:12px; color:var(--warning); background:var(--warning-soft); padding:8px 12px; border-radius:10px; width:100%; box-sizing:border-box;">
+                    {{ speech.error() || 'Web Speech API works best in Chrome/Edge. Switch to AI Whisper (Free Local) for universal browser support.' }}
+                  </div>
+                }
               }
             </div>
           }
@@ -339,6 +413,7 @@ export class PressureRoomComponent {
 
   readonly round = signal<number>(1);
   readonly keyboardOnly = signal<boolean>(false);
+  readonly sttEngine = signal<'whisper' | 'webspeech'>('whisper');
   readonly transcript = signal<string>('');
   readonly isStreaming = signal<boolean>(false);
   readonly streamedFeedback = signal<string>('');
@@ -358,6 +433,7 @@ export class PressureRoomComponent {
   constructor(
     public readonly db: LocalDbService,
     public readonly speech: WebSpeechService,
+    public readonly whisper: WhisperSttService,
     private readonly sse: PressureRoomSseService,
     private readonly snack: MatSnackBar,
   ) {}
@@ -367,8 +443,27 @@ export class PressureRoomComponent {
     this.resetRound();
   }
 
+  setSttEngine(engine: 'whisper' | 'webspeech'): void {
+    this.speech.stop();
+    this.whisper.cancel();
+    this.sttEngine.set(engine);
+  }
+
+  async toggleWhisperRecord(): Promise<void> {
+    if (this.whisper.isRecording()) {
+      const text = await this.whisper.stopAndTranscribe();
+      if (text) {
+        const current = this.transcript().trim();
+        this.transcript.set(current ? `${current} ${text}` : text);
+      }
+    } else {
+      await this.whisper.startRecording();
+    }
+  }
+
   toggleKeyboardMode(): void {
     this.speech.stop();
+    this.whisper.cancel();
     this.keyboardOnly.update((v) => !v);
   }
 
