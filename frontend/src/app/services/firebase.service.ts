@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 import { FirebaseApp, getApps, initializeApp } from 'firebase/app';
 import {
   Auth,
@@ -7,6 +7,7 @@ import {
   createUserWithEmailAndPassword,
   getAuth,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -17,6 +18,7 @@ import {
   addDoc,
   collection,
   doc,
+  getDoc,
   getDocs,
   getFirestore,
   orderBy,
@@ -42,7 +44,7 @@ import {
   uploadBytes,
 } from 'firebase/storage';
 import { FIREBASE_CONFIG } from './firebase.config';
-import { TelemetryEvent } from '../models/aurora.models';
+import { Question, TelemetryEvent, UserRole } from '../models/aurora.models';
 
 export interface FirebaseNotePayload {
   id: number;
@@ -54,6 +56,16 @@ export interface FirebaseNotePayload {
   code?: string;
 }
 
+export interface CohortMemberRecord {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  readinessScore: number;
+  weakestTopic: string;
+  cohort: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class FirebaseService {
   readonly app: FirebaseApp;
@@ -63,8 +75,14 @@ export class FirebaseService {
   readonly storage: FirebaseStorage;
 
   readonly firebaseUser = signal<User | null>(null);
+  readonly userRole = signal<UserRole>('CANDIDATE');
   readonly authReady = signal<boolean>(false);
+  readonly isAuthenticated = computed(() => this.firebaseUser() !== null);
   readonly lastSyncStatus = signal<string>('Firebase Connected (Spark Free Tier)');
+
+  private resolveAuthReady!: (user: User | null) => void;
+  private readonly authReadyPromise: Promise<User | null>;
+  private authResolved = false;
 
   constructor() {
     this.app = getApps().length ? getApps()[0] : initializeApp(FIREBASE_CONFIG);
@@ -73,42 +91,99 @@ export class FirebaseService {
     this.rtdb = getDatabase(this.app);
     this.storage = getStorage(this.app);
 
-    onAuthStateChanged(this.auth, (user) => {
+    this.authReadyPromise = new Promise<User | null>((resolve) => {
+      this.resolveAuthReady = resolve;
+    });
+
+    onAuthStateChanged(this.auth, async (user) => {
       this.firebaseUser.set(user);
-      this.authReady.set(true);
       if (user) {
-        void this.syncUserProfile(user);
+        await this.loadOrCreateUserProfile(user);
+      } else {
+        this.userRole.set('CANDIDATE');
+      }
+      this.authReady.set(true);
+      if (!this.authResolved) {
+        this.authResolved = true;
+        this.resolveAuthReady(user);
       }
     });
+  }
+
+  waitForAuthReady(): Promise<User | null> {
+    if (this.authResolved) {
+      return Promise.resolve(this.firebaseUser());
+    }
+    return this.authReadyPromise;
+  }
+
+  hasRole(roles: UserRole[]): boolean {
+    return this.isAuthenticated() && roles.includes(this.userRole());
   }
 
   // ==================== 1. FIREBASE AUTH ====================
   async signInWithEmail(email: string, password: string): Promise<User> {
     const cred = await signInWithEmailAndPassword(this.auth, email, password);
+    await this.loadOrCreateUserProfile(cred.user);
     return cred.user;
   }
 
-  async registerWithEmail(email: string, password: string, displayName: string): Promise<User> {
+  async registerWithEmail(
+    email: string,
+    password: string,
+    displayName: string,
+    role: UserRole = 'CANDIDATE',
+  ): Promise<User> {
     const cred = await createUserWithEmailAndPassword(this.auth, email, password);
     if (displayName.trim()) {
       await updateProfile(cred.user, { displayName: displayName.trim() });
     }
-    await this.syncUserProfile(cred.user, displayName.trim());
+    await this.syncUserProfile(cred.user, displayName.trim(), undefined, role);
+    this.userRole.set(role);
     return cred.user;
   }
 
   async signInWithGoogle(): Promise<User> {
     const provider = new GoogleAuthProvider();
     const cred = await signInWithPopup(this.auth, provider);
+    await this.loadOrCreateUserProfile(cred.user);
     return cred.user;
+  }
+
+  async sendPasswordReset(email: string): Promise<void> {
+    await sendPasswordResetEmail(this.auth, email);
   }
 
   async signOutUser(): Promise<void> {
     await signOut(this.auth);
+    this.userRole.set('CANDIDATE');
   }
 
   // ==================== 2. CLOUD FIRESTORE ====================
-  async syncUserProfile(user: User, overrideName?: string, readinessScore?: number): Promise<void> {
+  private async loadOrCreateUserProfile(user: User): Promise<void> {
+    try {
+      const ref = doc(this.firestore, 'users', user.uid);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        const data = snap.data() as Record<string, any>;
+        const role = (data['role'] as UserRole) || 'CANDIDATE';
+        this.userRole.set(role);
+        this.lastSyncStatus.set(`Profile loaded (${role})`);
+      } else {
+        await this.syncUserProfile(user, undefined, 70, 'CANDIDATE');
+        this.userRole.set('CANDIDATE');
+      }
+    } catch {
+      this.userRole.set('CANDIDATE');
+    }
+  }
+
+  async syncUserProfile(
+    user: User,
+    overrideName?: string,
+    readinessScore?: number,
+    role?: UserRole,
+  ): Promise<void> {
     try {
       const userDoc = doc(this.firestore, 'users', user.uid);
       await setDoc(
@@ -116,16 +191,57 @@ export class FirebaseService {
         {
           name: overrideName || user.displayName || user.email?.split('@')[0] || 'Candidate',
           email: user.email || '',
-          role: 'CANDIDATE',
+          role: role || this.userRole() || 'CANDIDATE',
           avatarUrl: user.photoURL || '',
           ...(typeof readinessScore === 'number' ? { readinessScore } : {}),
           updatedAt: serverTimestamp(),
         },
         { merge: true },
       );
-      this.lastSyncStatus.set('Firestore synced');
+      if (role) {
+        this.userRole.set(role);
+      }
+      this.lastSyncStatus.set('Firestore profile synced');
     } catch {
-      // Offline or rules fallback
+      // Offline fallback
+    }
+  }
+
+  async updateUserRole(uid: string, role: UserRole): Promise<void> {
+    const userDoc = doc(this.firestore, 'users', uid);
+    await setDoc(userDoc, { role, updatedAt: serverTimestamp() }, { merge: true });
+    if (this.firebaseUser()?.uid === uid) {
+      this.userRole.set(role);
+    }
+    this.lastSyncStatus.set(`Role updated to ${role}`);
+  }
+
+  async loadCohortMembers(): Promise<CohortMemberRecord[]> {
+    try {
+      const snap = await getDocs(collection(this.firestore, 'cohorts', 'C-01', 'members'));
+      return snap.docs.map((d) => {
+        const v = d.data() as Record<string, any>;
+        return {
+          id: d.id,
+          name: String(v['name'] || 'Candidate'),
+          email: String(v['email'] || ''),
+          role: (v['role'] as UserRole) || 'CANDIDATE',
+          readinessScore: Number(v['readinessScore'] || 0),
+          weakestTopic: String(v['weakestTopic'] || 'Security'),
+          cohort: String(v['cohort'] || 'C-01'),
+        };
+      });
+    } catch {
+      return [];
+    }
+  }
+
+  async loadFirestoreQuestions(): Promise<Question[]> {
+    try {
+      const snap = await getDocs(collection(this.firestore, 'questions'));
+      return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Question, 'id'>) }));
+    } catch {
+      return [];
     }
   }
 
@@ -143,9 +259,7 @@ export class FirebaseService {
         createdAt: serverTimestamp(),
       });
       this.lastSyncStatus.set('Quiz attempt saved to Firestore');
-    } catch {
-      // Fallback to localStorage already handled by LocalDbService
-    }
+    } catch {}
   }
 
   async savePressureSession(data: {
@@ -162,9 +276,7 @@ export class FirebaseService {
         createdAt: serverTimestamp(),
       });
       this.lastSyncStatus.set('Pressure Room saved to Firestore');
-    } catch {
-      // Fallback to localStorage already handled by LocalDbService
-    }
+    } catch {}
   }
 
   async saveNote(note: FirebaseNotePayload): Promise<void> {
@@ -181,9 +293,7 @@ export class FirebaseService {
         updatedAt: serverTimestamp(),
       });
       this.lastSyncStatus.set('Note synced to Firestore');
-    } catch {
-      // LocalStorage fallback remains intact
-    }
+    } catch {}
   }
 
   async loadNotes(): Promise<FirebaseNotePayload[] | null> {
@@ -213,7 +323,55 @@ export class FirebaseService {
     }
   }
 
-  // ==================== 3. REALTIME DATABASE ====================
+  // ==================== 3. SEED MOCK DATA TO FIRESTORE & RTDB ====================
+  async seedMockDataToFirebase(questions: Question[]): Promise<{ questions: number; members: number }> {
+    let qCount = 0;
+    for (const q of questions) {
+      await setDoc(doc(this.firestore, 'questions', q.id), {
+        ...q,
+        updatedAt: serverTimestamp(),
+      });
+      qCount++;
+    }
+
+    const mockMembers: CohortMemberRecord[] = [
+      { id: 'usr_ana', name: 'Ana Kovalenko', email: 'ana.kovalenko@epam.com', role: 'CANDIDATE', readinessScore: 78, weakestTopic: 'Security', cohort: 'C-01' },
+      { id: 'usr_max', name: 'Max Petrov', email: 'max.petrov@epam.com', role: 'CANDIDATE', readinessScore: 84, weakestTopic: 'Cloud', cohort: 'C-01' },
+      { id: 'usr_leo', name: 'Leo D.', email: 'leo.d@epam.com', role: 'CANDIDATE', readinessScore: 61, weakestTopic: 'Databases', cohort: 'C-01' },
+      { id: 'usr_ira', name: 'Ira S.', email: 'ira.s@epam.com', role: 'CANDIDATE', readinessScore: 74, weakestTopic: 'RxJS', cohort: 'C-01' },
+      { id: 'usr_john', name: 'John Mentor', email: 'john.mentor@epam.com', role: 'MENTOR', readinessScore: 95, weakestTopic: 'None', cohort: 'C-01' },
+    ];
+
+    for (const m of mockMembers) {
+      await setDoc(doc(this.firestore, 'cohorts', 'C-01', 'members', m.id), {
+        ...m,
+        updatedAt: serverTimestamp(),
+      });
+      await rtdbSet(rtdbRef(this.rtdb, `presence/${m.id}`), {
+        name: m.name,
+        role: m.role,
+        readinessScore: m.readinessScore,
+        lastSeen: Date.now(),
+      });
+    }
+
+    await this.pushTelemetryEvent({
+      id: 'seed_' + Date.now().toString(16),
+      timestamp: new Date().toLocaleTimeString(),
+      method: 'POST',
+      path: '/firebase/seed',
+      status: 201,
+      durationMs: 142,
+      badge: 'DB SEEDED',
+      severity: 'success',
+      details: `Seeded ${qCount} questions & ${mockMembers.length} cohort members to Firestore + RTDB`,
+    });
+
+    this.lastSyncStatus.set(`Seeded ${qCount} questions & ${mockMembers.length} members`);
+    return { questions: qCount, members: mockMembers.length };
+  }
+
+  // ==================== 4. REALTIME DATABASE ====================
   async pushTelemetryEvent(event: TelemetryEvent): Promise<void> {
     try {
       const listRef = rtdbRef(this.rtdb, 'xray/events');
@@ -222,9 +380,7 @@ export class FirebaseService {
         uid: this.firebaseUser()?.uid || 'guest',
         createdAt: Date.now(),
       });
-    } catch {
-      // Non-blocking in offline mode
-    }
+    } catch {}
   }
 
   subscribeTelemetry(onEvents: (events: TelemetryEvent[]) => void): () => void {
@@ -247,15 +403,14 @@ export class FirebaseService {
     try {
       await rtdbSet(rtdbRef(this.rtdb, `presence/${user.uid}`), {
         name: user.displayName || user.email?.split('@')[0] || 'Candidate',
+        role: this.userRole(),
         readinessScore,
         lastSeen: Date.now(),
       });
-    } catch {
-      // Non-blocking
-    }
+    } catch {}
   }
 
-  // ==================== 4. CLOUD STORAGE (WITH SPARK FALLBACK) ====================
+  // ==================== 5. CLOUD STORAGE (WITH SPARK FALLBACK) ====================
   async uploadAvatar(file: File): Promise<{ url: string; source: 'cloud-storage' | 'local-fallback' }> {
     const user = this.firebaseUser();
     if (user) {
@@ -268,9 +423,7 @@ export class FirebaseService {
         await this.syncUserProfile(user);
         this.lastSyncStatus.set('Avatar uploaded to Cloud Storage');
         return { url, source: 'cloud-storage' };
-      } catch {
-        // Spark Free Tier without Blaze falls back cleanly to local Data URL
-      }
+      } catch {}
     }
 
     const dataUrl = await new Promise<string>((resolve, reject) => {

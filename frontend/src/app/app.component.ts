@@ -6,6 +6,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { LocalDbService } from './services/local-db.service';
 import { XrayService } from './services/xray.service';
+import { FirebaseService } from './services/firebase.service';
+import { HasRoleDirective } from './directives/has-role.directive';
 
 @Component({
   selector: 'app-root',
@@ -18,6 +20,7 @@ import { XrayService } from './services/xray.service';
     MatButtonModule,
     MatIconModule,
     MatSidenavModule,
+    HasRoleDirective,
   ],
   template: `
     <mat-sidenav-container class="soft-shell">
@@ -107,6 +110,9 @@ import { XrayService } from './services/xray.service';
                 <a routerLink="/notes" routerLinkActive="active" class="side-icon" title="Personal Notes">
                   <mat-icon>sticky_note_2</mat-icon>
                 </a>
+                <a *appHasRole="['MENTOR', 'ADMIN']" routerLink="/admin" routerLinkActive="active" class="side-icon" title="Cohort & Firebase Admin">
+                  <mat-icon>admin_panel_settings</mat-icon>
+                </a>
               </nav>
             </div>
 
@@ -114,7 +120,7 @@ import { XrayService } from './services/xray.service';
               <button (click)="xray.toggle()" class="side-icon" [class.active]="xray.isOpen()" title="X-Ray Mode">
                 <mat-icon>monitor_heart</mat-icon>
               </button>
-              <a routerLink="/auth" class="avatar-orb" [title]="db.currentUser().email + ' (' + db.currentUser().role + ')'">
+              <a routerLink="/auth" class="avatar-orb" [title]="(fb.firebaseUser()?.email || 'Sign In') + ' (' + fb.userRole() + ')'">
                 {{ initials() }}
               </a>
             </div>
@@ -125,7 +131,12 @@ import { XrayService } from './services/xray.service';
             <header class="soft-topbar">
               <div class="topbar-brand-mobile">
                 <span class="section-label">Aurora Arena · Soft UI</span>
-                <span class="m3-pill m3-pill-primary" style="margin-left:10px;">Readiness {{ db.readinessScore() }}%</span>
+                @if (fb.isAuthenticated()) {
+                  <span class="m3-pill m3-pill-primary" style="margin-left:10px;">Readiness {{ db.readinessScore() }}%</span>
+                  <span class="m3-pill m3-pill-success" style="margin-left:8px;">{{ fb.userRole() }}</span>
+                } @else {
+                  <span class="m3-pill m3-pill-warning" style="margin-left:10px;">Not Signed In</span>
+                }
               </div>
 
               <div class="topbar-actions">
@@ -136,7 +147,11 @@ import { XrayService } from './services/xray.service';
                     <span class="xray-badge">{{ xray.events().length }}</span>
                   }
                 </button>
-                <a routerLink="/pressure-room" class="btn-ink" style="padding:8px 16px;">Practice Mode</a>
+                @if (fb.isAuthenticated()) {
+                  <a routerLink="/pressure-room" class="btn-ink" style="padding:8px 16px;">Practice Mode</a>
+                } @else {
+                  <a routerLink="/auth" class="btn-ink" style="padding:8px 16px;">Sign In</a>
+                }
               </div>
             </header>
 
@@ -149,6 +164,7 @@ import { XrayService } from './services/xray.service';
               <a routerLink="/pressure-room" routerLinkActive="pressed" class="neu-pill-btn">Pressure</a>
               <a routerLink="/analytics" routerLinkActive="pressed" class="neu-pill-btn">Analytics</a>
               <a routerLink="/notes" routerLinkActive="pressed" class="neu-pill-btn">Notes</a>
+              <a *appHasRole="['MENTOR', 'ADMIN']" routerLink="/admin" routerLinkActive="pressed" class="neu-pill-btn">Admin</a>
             </nav>
 
             <main>
@@ -357,10 +373,13 @@ export class AppComponent {
   constructor(
     public readonly db: LocalDbService,
     public readonly xray: XrayService,
+    public readonly fb: FirebaseService,
   ) {}
 
   initials(): string {
-    const parts = (this.db.currentUser().name || 'AK').trim().split(/\s+/);
-    return parts.slice(0, 2).map((p) => p[0]?.toUpperCase() || '').join('') || 'AK';
+    const fbUser = this.fb.firebaseUser();
+    const label = fbUser?.displayName || fbUser?.email || (fbUser ? 'AU' : 'IN');
+    const parts = label.trim().split(/[\s@._-]+/).filter(Boolean);
+    return parts.slice(0, 2).map((p) => p[0]?.toUpperCase() || '').join('') || 'AU';
   }
 }

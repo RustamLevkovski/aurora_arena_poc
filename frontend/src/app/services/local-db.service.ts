@@ -258,6 +258,21 @@ export class LocalDbService {
     private readonly fb: FirebaseService,
   ) {
     this.syncQuestionsFromBackend();
+    void this.syncQuestionsFromFirestore();
+  }
+
+  async syncQuestionsFromFirestore(): Promise<void> {
+    const cloudQuestions = await this.fb.loadFirestoreQuestions();
+    if (cloudQuestions.length > 0) {
+      const existingIds = new Set(cloudQuestions.map((q) => q.id));
+      const customLocal = this.state().questions.filter(
+        (q) => !existingIds.has(q.id),
+      );
+      this.persist({
+        ...this.state(),
+        questions: [...cloudQuestions, ...customLocal],
+      });
+    }
   }
 
   private loadFromStorage(): LocalDbState {
