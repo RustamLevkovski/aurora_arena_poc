@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, signal } from '@angular/core';
+import { Injectable, computed, effect, signal, untracked } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FirebaseService } from './firebase.service';
 import {
@@ -270,32 +270,36 @@ export class LocalDbService {
       const fbUser = this.fb.firebaseUser();
       const role = this.fb.userRole();
 
-      if (!fbUser) {
-        this.activeUid = 'guest';
-        this.state.set({
-          ...this.createEmptyState(EMPTY_USER),
-          questions: this.state().questions,
-        });
-        return;
-      }
+      untracked(() => {
+        const currentQuestions = this.state().questions;
 
-      const profile: UserProfile = {
-        id: fbUser.uid,
-        email: fbUser.email || '',
-        name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Candidate',
-        role,
-        accessToken: 'firebase_id_token',
-      };
+        if (!fbUser) {
+          this.activeUid = 'guest';
+          this.state.set({
+            ...this.createEmptyState(EMPTY_USER),
+            questions: currentQuestions,
+          });
+          return;
+        }
 
-      if (this.activeUid !== fbUser.uid) {
-        this.activeUid = fbUser.uid;
-        const loaded = this.loadFromStorageForUid(fbUser.uid, profile);
-        loaded.questions = this.state().questions;
-        this.state.set(loaded);
-        void this.hydrateUserProgressFromFirestore(fbUser.uid);
-      } else {
-        this.persist({ ...this.state(), currentUser: profile });
-      }
+        const profile: UserProfile = {
+          id: fbUser.uid,
+          email: fbUser.email || '',
+          name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Candidate',
+          role,
+          accessToken: 'firebase_id_token',
+        };
+
+        if (this.activeUid !== fbUser.uid) {
+          this.activeUid = fbUser.uid;
+          const loaded = this.loadFromStorageForUid(fbUser.uid, profile);
+          loaded.questions = currentQuestions;
+          this.state.set(loaded);
+          void this.hydrateUserProgressFromFirestore(fbUser.uid);
+        } else {
+          this.persist({ ...this.state(), currentUser: profile });
+        }
+      });
     });
   }
 
