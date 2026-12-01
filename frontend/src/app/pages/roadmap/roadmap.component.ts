@@ -77,16 +77,15 @@ interface RoadmapModule {
       justify-content: space-between;
     }
     .status-tag {
-      padding: 3px 8px;
-      border-radius: 2px;
-      font-size: 10.5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
       font-weight: 700;
-      text-transform: uppercase;
-      color: #06101B;
+      color: #0D1320;
     }
     .card-footer {
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      border-top: 1px solid rgba(135, 145, 168, 0.14);
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -97,16 +96,16 @@ interface RoadmapModule {
 })
 export class RoadmapComponent {
   readonly modules: RoadmapModule[] = [
-    { num: '01', name: 'JavaScript Core', status: 'Completed', pct: 100, difficulty: 'Medium', questions: 18, hours: '4h', color: '#00B894' },
-    { num: '02', name: 'TypeScript', status: 'Completed', pct: 100, difficulty: 'Medium', questions: 12, hours: '3h', color: '#00B894' },
-    { num: '03', name: 'Browser APIs', status: 'Completed', pct: 90, difficulty: 'Easy', questions: 10, hours: '2h', color: '#00B894' },
-    { num: '04', name: 'Angular', status: 'In Progress', pct: 75, difficulty: 'Hard', questions: 20, hours: '6h', color: '#00B4D8' },
-    { num: '05', name: 'RxJS', status: 'In Progress', pct: 60, difficulty: 'Hard', questions: 14, hours: '4.5h', color: '#00B4D8' },
-    { num: '06', name: 'HTML & CSS', status: 'Completed', pct: 100, difficulty: 'Easy', questions: 8, hours: '1.5h', color: '#00B894' },
-    { num: '07', name: 'Web Performance', status: 'In Progress', pct: 45, difficulty: 'Medium', questions: 10, hours: '3h', color: '#F39C12' },
-    { num: '08', name: 'Software Architecture', status: 'Up Next', pct: 20, difficulty: 'Hard', questions: 12, hours: '5h', color: '#6C5CE7' },
-    { num: '09', name: 'Design Patterns', status: 'Up Next', pct: 15, difficulty: 'Medium', questions: 9, hours: '3h', color: '#6C5CE7' },
-    { num: '10', name: 'Testing', status: 'Up Next', pct: 30, difficulty: 'Medium', questions: 10, hours: '2.5h', color: '#6C5CE7' },
-    { num: '11', name: 'Problem Solving', status: 'In Progress', pct: 55, difficulty: 'Hard', questions: 15, hours: '5h', color: '#F39C12' },
+    { num: '01', name: 'JavaScript Core', status: 'Completed', pct: 100, difficulty: 'Medium', questions: 18, hours: '4h', color: '#34D399' },
+    { num: '02', name: 'TypeScript', status: 'Completed', pct: 100, difficulty: 'Medium', questions: 12, hours: '3h', color: '#34D399' },
+    { num: '03', name: 'Browser APIs', status: 'Completed', pct: 90, difficulty: 'Easy', questions: 10, hours: '2h', color: '#34D399' },
+    { num: '04', name: 'Angular', status: 'In Progress', pct: 75, difficulty: 'Hard', questions: 20, hours: '6h', color: '#2CD3E1' },
+    { num: '05', name: 'RxJS', status: 'In Progress', pct: 60, difficulty: 'Hard', questions: 14, hours: '4.5h', color: '#2CD3E1' },
+    { num: '06', name: 'HTML & CSS', status: 'Completed', pct: 100, difficulty: 'Easy', questions: 8, hours: '1.5h', color: '#34D399' },
+    { num: '07', name: 'Web Performance', status: 'In Progress', pct: 45, difficulty: 'Medium', questions: 10, hours: '3h', color: '#FBBF5A' },
+    { num: '08', name: 'Software Architecture', status: 'Up Next', pct: 20, difficulty: 'Hard', questions: 12, hours: '5h', color: '#8C7CF0' },
+    { num: '09', name: 'Design Patterns', status: 'Up Next', pct: 15, difficulty: 'Medium', questions: 9, hours: '3h', color: '#8C7CF0' },
+    { num: '10', name: 'Testing', status: 'Up Next', pct: 30, difficulty: 'Medium', questions: 10, hours: '2.5h', color: '#8C7CF0' },
+    { num: '11', name: 'Problem Solving', status: 'In Progress', pct: 55, difficulty: 'Hard', questions: 15, hours: '5h', color: '#FBBF5A' },
   ];
 }

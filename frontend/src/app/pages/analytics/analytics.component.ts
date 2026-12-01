@@ -52,7 +52,7 @@ import { LocalDbService } from '../../services/local-db.service';
                   <div
                     style="height:100%;"
                     [style.width.%]="t.score"
-                    [style.background]="t.score >= 75 ? '#00B894' : t.score >= 55 ? '#00B4D8' : '#E74C3C'"
+                    [style.background]="t.score >= 75 ? '#34D399' : t.score >= 55 ? '#2CD3E1' : '#FF7A85'"
                   ></div>
                 </div>
               </div>
@@ -64,13 +64,13 @@ import { LocalDbService } from '../../services/local-db.service';
           <h2 style="margin:0 0 14px; font-size:16px; font-weight:700;">Readiness Growth (Weeks 1–6)</h2>
           <div class="bg-graph-paper" style="border:1px solid var(--border); border-radius:10px; padding:16px;">
             <svg viewBox="0 0 280 150" style="width:100%; height:auto;" fill="none">
-              <polyline points="20,125 68,108 116,96 164,74 212,60 260,38" stroke="#00B4D8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-              <circle cx="20" cy="125" r="5" fill="#E74C3C" stroke="#0B1220" stroke-width="1.5"/>
-              <circle cx="68" cy="108" r="5" fill="#F39C12" stroke="#0B1220" stroke-width="1.5"/>
-              <circle cx="116" cy="96" r="5" fill="#6C5CE7" stroke="#0B1220" stroke-width="1.5"/>
-              <circle cx="164" cy="74" r="5" fill="#00B4D8" stroke="#0B1220" stroke-width="1.5"/>
-              <circle cx="212" cy="60" r="5" fill="#00B894" stroke="#0B1220" stroke-width="1.5"/>
-              <circle cx="260" cy="38" r="5" fill="#00B894" stroke="#0B1220" stroke-width="1.5"/>
+              <polyline points="20,125 68,108 116,96 164,74 212,60 260,38" stroke="#2CD3E1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="20" cy="125" r="5" fill="#1B2232" stroke="#FF7A85" stroke-width="2.5"/>
+              <circle cx="68" cy="108" r="5" fill="#1B2232" stroke="#FBBF5A" stroke-width="2.5"/>
+              <circle cx="116" cy="96" r="5" fill="#1B2232" stroke="#8C7CF0" stroke-width="2.5"/>
+              <circle cx="164" cy="74" r="5" fill="#1B2232" stroke="#2CD3E1" stroke-width="2.5"/>
+              <circle cx="212" cy="60" r="5" fill="#1B2232" stroke="#34D399" stroke-width="2.5"/>
+              <circle cx="260" cy="38" r="5" fill="#1B2232" stroke="#34D399" stroke-width="2.5"/>
             </svg>
             <div class="mono" style="display:flex; justify-content:space-between; font-size:11px; color:var(--brown); padding:0 6px;">
               <span>W1</span><span>W2</span><span>W3</span><span>W4</span><span>W5</span><span>W6</span>

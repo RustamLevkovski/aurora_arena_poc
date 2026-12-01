@@ -81,7 +81,7 @@ import { LocalDbService } from '../../services/local-db.service';
 
           <div style="display:flex; flex-wrap:wrap; align-items:center; gap:24px;">
             <svg viewBox="0 0 300 250" style="width:280px; height:225px; flex-shrink:0;">
-              <g fill="none" stroke="#253552" stroke-width="1">
+              <g fill="none" stroke="rgba(135, 145, 168, 0.22)" stroke-width="1">
                 <polygon points="150,25 245,94 209,206 91,206 55,94" />
                 <polygon points="150,58 213,104 189,179 111,179 87,104" />
                 <polygon points="150,92 182,115 170,152 130,152 118,115" />
@@ -93,11 +93,11 @@ import { LocalDbService } from '../../services/local-db.service';
               </g>
               <polygon
                 [attr.points]="radarPoints()"
-                fill="rgba(0, 180, 216, 0.28)"
-                stroke="#00B4D8"
-                stroke-width="2"
+                fill="rgba(44, 211, 225, 0.24)"
+                stroke="#2CD3E1"
+                stroke-width="2.4"
               />
-              <g font-size="11" fill="#DCE6F2" font-weight="600" text-anchor="middle">
+              <g font-size="11" fill="#E8ECF4" font-weight="600" text-anchor="middle">
                 <text x="150" y="15">JS Core ({{ topicScore('JS Core') }}%)</text>
                 <text x="262" y="92">Frontend ({{ topicScore('Frontend') }}%)</text>
                 <text x="224" y="226">Backend ({{ topicScore('Backend') }}%)</text>
