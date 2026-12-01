@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: aurora-arena-poc
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npx ng build --configuration production
+    staticPublishPath: dist/aurora-arena-poc/browser
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
