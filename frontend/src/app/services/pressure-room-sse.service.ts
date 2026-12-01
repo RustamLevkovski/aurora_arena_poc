@@ -14,6 +14,7 @@ export interface RubricEvaluation {
   missedKeywords: string[];
   promptInjectionDetected: boolean;
   evaluatorMode?: 'GROQ_AI' | 'BACKEND_SSE' | 'LOCAL_FALLBACK';
+  modelName?: string;
 }
 
 export interface PressureSseHandlers {
@@ -25,15 +26,60 @@ export interface PressureSseHandlers {
   onError?: (err: string) => void;
 }
 
+const GROQ_MODELS_ENDPOINT = 'https://api.groq.com/openai/v1/models';
 const GROQ_CHAT_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
-const GROQ_LLM_MODEL = 'llama-3.3-70b-versatile';
+const PREFERRED_CHAT_MODELS = [
+  'llama-3.3-70b-versatile',
+  'openai/gpt-oss-120b',
+  'meta-llama/llama-4-maverick-17b-128e-instruct',
+  'meta-llama/llama-4-scout-17b-16e-instruct',
+  'qwen/qwen3-32b',
+  'llama-3.1-8b-instant',
+  'openai/gpt-oss-20b',
+];
 
 @Injectable({ providedIn: 'root' })
 export class PressureRoomSseService {
+  private cachedGroqModel: string | null = null;
+
   constructor(
     private readonly xray: XrayService,
     private readonly groq: GroqSttService,
   ) {}
+
+  private async resolveGroqChatModel(apiKey: string): Promise<string> {
+    if (this.cachedGroqModel) {
+      return this.cachedGroqModel;
+    }
+
+    const res = await fetch(GROQ_MODELS_ENDPOINT, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (!res.ok) {
+      throw new Error(`Could not list Groq models (${res.status}). Check your API key.`);
+    }
+    const json = (await res.json()) as { data?: Array<{ id: string }> };
+    const allIds = (json.data || []).map((m) => m.id).filter(Boolean);
+    const chatIds = allIds.filter(
+      (id) => !/whisper|tts|playai|guard|safeguard|orpheus|compound/i.test(id),
+    );
+
+    if (!chatIds.length) {
+      throw new Error(
+        `No chat LLM models are enabled on this Groq API key (found: ${allIds.join(', ') || 'none'}). Enable a chat model in console.groq.com -> Settings -> Limits/Models.`,
+      );
+    }
+
+    for (const pref of PREFERRED_CHAT_MODELS) {
+      if (chatIds.includes(pref)) {
+        this.cachedGroqModel = pref;
+        return pref;
+      }
+    }
+
+    this.cachedGroqModel = chatIds[0];
+    return this.cachedGroqModel;
+  }
 
   async evaluateStream(
     payload: {
@@ -62,7 +108,8 @@ export class PressureRoomSseService {
           severity: 'alert',
           details: msg,
         });
-        handlers.onError?.(`Groq Llama 3.3 70B error: ${msg}`);
+        this.cachedGroqModel = null;
+        handlers.onError?.(`Groq AI error: ${msg}`);
         return;
       }
     }
@@ -155,7 +202,8 @@ export class PressureRoomSseService {
     const keywords = q?.rubricKeywords || [];
     const candidateAnswer = (payload.answer || '').slice(0, 2000).trim();
 
-    handlers.onAck?.({ correlationId, ragMs: 5, mode: 'Groq Llama 3.3 70B' });
+    const modelId = await this.resolveGroqChatModel(apiKey);
+    handlers.onAck?.({ correlationId, ragMs: 5, mode: `Groq ${modelId}` });
 
     const systemPrompt = [
       'You are a strict, fair Senior Technical Interviewer evaluating a candidate answer.',
@@ -190,7 +238,7 @@ export class PressureRoomSseService {
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: GROQ_LLM_MODEL,
+        model: modelId,
         temperature: 0.1,
         response_format: { type: 'json_object' },
         messages: [
@@ -270,6 +318,7 @@ export class PressureRoomSseService {
       missedKeywords,
       promptInjectionDetected,
       evaluatorMode: 'GROQ_AI',
+      modelName: modelId,
     });
 
     handlers.onFollowUp?.(followUpQuestion);
@@ -284,7 +333,7 @@ export class PressureRoomSseService {
       durationMs: totalMs,
       badge: `GROQ AI ${scoreOutOf10}/10`,
       severity: 'success',
-      details: `${GROQ_LLM_MODEL} · Score ${scoreOutOf10}/10 (${overallPercent}%) · Round ${payload.round}`,
+      details: `${modelId} · Score ${scoreOutOf10}/10 (${overallPercent}%) · Round ${payload.round}`,
     });
   }
 

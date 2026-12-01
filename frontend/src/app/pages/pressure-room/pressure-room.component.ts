@@ -244,7 +244,7 @@ import { Question } from '../../models/aurora.models';
                 <div>
                   <div class="section-label">AI Evaluation Score</div>
                   <div style="font-size:12px; color:var(--muted); margin-top:4px;">
-                    Engine: <strong style="color:var(--text);">{{ rubric()!.evaluatorMode === 'GROQ_AI' ? 'Groq Llama 3.3 70B' : rubric()!.evaluatorMode === 'BACKEND_SSE' ? 'Backend AI SSE' : 'Local Fallback' }}</strong>
+                    Engine: <strong style="color:var(--text);">{{ rubric()!.evaluatorMode === 'GROQ_AI' ? 'Groq AI (' + (rubric()!.modelName || 'LLM') + ')' : rubric()!.evaluatorMode === 'BACKEND_SSE' ? 'Backend AI SSE' : 'Local Fallback' }}</strong>
                   </div>
                 </div>
                 <div style="display:flex; align-items:baseline; gap:4px;">
