@@ -1,6 +1,7 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, effect, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { FirebaseService } from '../../services/firebase.service';
 
 interface StudyNote {
   id: number;
@@ -173,6 +174,18 @@ export class NotesComponent {
     return t === 'all' ? this.notes() : this.notes().filter((n) => n.tag === t);
   });
 
+  constructor(private readonly fb: FirebaseService) {
+    effect(() => {
+      if (this.fb.firebaseUser()) {
+        void this.fb.loadNotes().then((remote) => {
+          if (remote && remote.length > 0) {
+            this.notes.set(remote);
+          }
+        });
+      }
+    });
+  }
+
   saveNote(): void {
     if (!this.draftTitle.trim() || !this.draftBody.trim()) return;
     const next: StudyNote = {
@@ -188,6 +201,7 @@ export class NotesComponent {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
     } catch {}
+    void this.fb.saveNote(next);
     this.draftTitle = '';
     this.draftBody = '';
     this.showComposer.set(false);

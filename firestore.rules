@@ -1,0 +1,310 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (Aurora Arena PoC)
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid} (matches Firebase Auth UID)
+// Fields:
+//   - name: string (required, 1..80 chars) - User display name
+//   - email: string (required, 3..120 chars, valid email format) - User email (PII)
+//   - role: string (required, enum: 'CANDIDATE' | 'MENTOR' | 'ADMIN';
+//           must be 'CANDIDATE' on create; immutable on update)
+//   - avatarUrl: string (optional, <= 500 chars, valid http(s) URL or empty)
+//   - readinessScore: number (optional, 0..100) - Composite readiness score
+//   - updatedAt: timestamp | string (required, string <= 64 chars)
+//
+// Collection: users/{uid}/notes
+// Document ID: {noteId}
+// Fields:
+//   - title: string (required, 1..120 chars)
+//   - body: string (required, 1..5000 chars)
+//   - tag: string (required, 1..40 chars)
+//   - style: string (required, enum: 'paper' | 'sticky')
+//   - code: string (optional, 0..4000 chars)
+//   - date: string (required, 1..40 chars)
+//   - updatedAt: timestamp | string (optional, string <= 64 chars)
+//
+// Collection: users/{uid}/quizAttempts
+// Document ID: {attemptId} (immutable once created)
+// Fields:
+//   - score: number (required, 0..100)
+//   - totalQuestions: int (required, 1..50)
+//   - correctCount: int (required, 0..50, <= totalQuestions)
+//   - topic: string (required, 1..60 chars)
+//   - createdAt: timestamp | string (required, string <= 64 chars)
+//
+// Collection: users/{uid}/pressureSessions
+// Document ID: {sessionId} (immutable once created)
+// Fields:
+//   - questionId: string (required, 1..80 chars)
+//   - topic: string (required, 1..60 chars)
+//   - transcript: string (required, 1..4000 chars)
+//   - overallScore: number (required, 0..5)
+//   - createdAt: timestamp | string (required, string <= 64 chars)
+//
+// Collection: questions
+// Document ID: {questionId}
+// Fields:
+//   - id: string (optional, 1..80 chars)
+//   - topic: string (required, 1..60 chars)
+//   - difficulty: string (required, enum: 'Easy' | 'Medium' | 'Hard')
+//   - type: string (required, enum: 'OPEN_ENDED' | 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE')
+//   - title: string (required, 1..500 chars)
+//   - status: string (required, enum: 'DRAFT' | 'PUBLISHED')
+//   - referenceAnswer: string (optional, 0..4000 chars)
+//   - rubricKeywords: list (optional, max 20 items)
+//   - options: list (optional, max 10 items)
+//   - correctOptionIds: list (optional, max 10 items)
+//   - explanation: string (optional, 0..2000 chars)
+//   - followUpTemplates: map (optional, max 15 keys)
+//   - createdAt: timestamp | string (optional, immutable if set, string <= 64 chars)
+//   - updatedAt: timestamp | string (optional, string <= 64 chars)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if authenticated user owns the path-scoped resource
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if authenticated user holds a trusted MENTOR or ADMIN custom claim
+    function isMentorOrAdmin() {
+      return isAuthenticated() &&
+        ('role' in request.auth.token) &&
+        request.auth.token.role in ['MENTOR', 'ADMIN'];
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string length (inclusive)
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    // Validate optional string (if present, must be string within length bounds)
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    // Validate URL format (must start with https:// or http://)
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 3 &&
+        email.size() <= 120 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate a timestamp or bounded date/time string
+    function isValidTimestampOrString(val) {
+      return val is timestamp ||
+        (val is string && val.size() >= 1 && val.size() <= 64);
+    }
+
+    // Validate an optional timestamp or bounded date/time string
+    function isValidOptionalTimestampOrString(field) {
+      return !(field in request.resource.data) ||
+        isValidTimestampOrString(request.resource.data[field]);
+    }
+
+    // Validate a list with a maximum size bound
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields([
+          'name', 'email', 'role', 'avatarUrl', 'readinessScore', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['name', 'email', 'role', 'updatedAt']) &&
+        validStringLength('name', 1, 80) &&
+        isValidEmail(data.email) &&
+        data.role is string &&
+        data.role in ['CANDIDATE', 'MENTOR', 'ADMIN'] &&
+        (!('avatarUrl' in data) ||
+          (data.avatarUrl is string &&
+           data.avatarUrl.size() <= 500 &&
+           (data.avatarUrl.size() == 0 || isValidUrl(data.avatarUrl)))) &&
+        (!('readinessScore' in data) ||
+          (data.readinessScore is number &&
+           data.readinessScore >= 0 &&
+           data.readinessScore <= 100)) &&
+        isValidTimestampOrString(data.updatedAt);
+    }
+
+    function isValidNote(data) {
+      return hasOnlyAllowedFields([
+          'title', 'body', 'tag', 'style', 'code', 'date', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['title', 'body', 'tag', 'style', 'date']) &&
+        validStringLength('title', 1, 120) &&
+        validStringLength('body', 1, 5000) &&
+        validStringLength('tag', 1, 40) &&
+        data.style is string &&
+        data.style in ['paper', 'sticky'] &&
+        isValidOptionalString('code', 0, 4000) &&
+        validStringLength('date', 1, 40) &&
+        isValidOptionalTimestampOrString('updatedAt');
+    }
+
+    function isValidQuizAttempt(data) {
+      return hasOnlyAllowedFields([
+          'score', 'totalQuestions', 'correctCount', 'topic', 'createdAt'
+        ]) &&
+        hasRequiredFields([
+          'score', 'totalQuestions', 'correctCount', 'topic', 'createdAt'
+        ]) &&
+        data.score is number &&
+        data.score >= 0 &&
+        data.score <= 100 &&
+        data.totalQuestions is int &&
+        data.totalQuestions >= 1 &&
+        data.totalQuestions <= 50 &&
+        data.correctCount is int &&
+        data.correctCount >= 0 &&
+        data.correctCount <= 50 &&
+        data.correctCount <= data.totalQuestions &&
+        validStringLength('topic', 1, 60) &&
+        isValidTimestampOrString(data.createdAt);
+    }
+
+    function isValidPressureSession(data) {
+      return hasOnlyAllowedFields([
+          'questionId', 'topic', 'transcript', 'overallScore', 'createdAt'
+        ]) &&
+        hasRequiredFields([
+          'questionId', 'topic', 'transcript', 'overallScore', 'createdAt'
+        ]) &&
+        validStringLength('questionId', 1, 80) &&
+        validStringLength('topic', 1, 60) &&
+        validStringLength('transcript', 1, 4000) &&
+        data.overallScore is number &&
+        data.overallScore >= 0 &&
+        data.overallScore <= 5 &&
+        isValidTimestampOrString(data.createdAt);
+    }
+
+    function isValidQuestion(data) {
+      return hasOnlyAllowedFields([
+          'id', 'topic', 'difficulty', 'type', 'title', 'status',
+          'referenceAnswer', 'rubricKeywords', 'options', 'correctOptionIds',
+          'explanation', 'followUpTemplates', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['topic', 'difficulty', 'type', 'title', 'status']) &&
+        isValidOptionalString('id', 1, 80) &&
+        validStringLength('topic', 1, 60) &&
+        data.difficulty is string &&
+        data.difficulty in ['Easy', 'Medium', 'Hard'] &&
+        data.type is string &&
+        data.type in ['OPEN_ENDED', 'SINGLE_CHOICE', 'MULTIPLE_CHOICE'] &&
+        validStringLength('title', 1, 500) &&
+        data.status is string &&
+        data.status in ['DRAFT', 'PUBLISHED'] &&
+        isValidOptionalString('referenceAnswer', 0, 4000) &&
+        (!('rubricKeywords' in data) || isValidList(data.rubricKeywords, 20)) &&
+        (!('options' in data) || isValidList(data.options, 10)) &&
+        (!('correctOptionIds' in data) || isValidList(data.correctOptionIds, 10)) &&
+        isValidOptionalString('explanation', 0, 2000) &&
+        (!('followUpTemplates' in data) ||
+          (data.followUpTemplates is map && data.followUpTemplates.size() <= 15)) &&
+        isValidOptionalTimestampOrString('createdAt') &&
+        isValidOptionalTimestampOrString('updatedAt');
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User Profiles (PII-protected: strictly owner-only read/write, no self-escalation)
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) &&
+        isValidUser(request.resource.data) &&
+        request.resource.data.role == 'CANDIDATE';
+      allow update: if isOwner(uid) &&
+        isValidUser(request.resource.data) &&
+        areImmutableFieldsUnchanged(['role']);
+      allow delete: if false;
+
+      // Personal Study Notes (owner-only CRUD)
+      match /notes/{noteId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidNote(request.resource.data);
+        allow update: if isOwner(uid) && isValidNote(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+
+      // Quiz Attempts (owner-only read & create; immutable history)
+      match /quizAttempts/{attemptId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidQuizAttempt(request.resource.data);
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // Pressure Room Sessions (owner-only read & create; immutable history)
+      match /pressureSessions/{sessionId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidPressureSession(request.resource.data);
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // Question Bank (authenticated read; MENTOR/ADMIN custom-claim write)
+    match /questions/{questionId} {
+      allow read: if isAuthenticated();
+      allow create: if isMentorOrAdmin() && isValidQuestion(request.resource.data);
+      allow update: if isMentorOrAdmin() &&
+        isValidQuestion(request.resource.data) &&
+        (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt']));
+      allow delete: if isMentorOrAdmin();
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

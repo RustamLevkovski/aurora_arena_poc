@@ -1,5 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { FirebaseService } from './firebase.service';
 import {
   FlashcardProgress,
   LocalDbState,
@@ -252,7 +253,10 @@ export class LocalDbService {
     return Math.round(fcScore * 0.2 + quizScore * 0.35 + pressureScore * 0.45);
   });
 
-  constructor(private readonly http: HttpClient) {
+  constructor(
+    private readonly http: HttpClient,
+    private readonly fb: FirebaseService,
+  ) {
     this.syncQuestionsFromBackend();
   }
 
@@ -348,6 +352,13 @@ export class LocalDbService {
       ...this.state(),
       quizAttempts: [attempt, ...this.state().quizAttempts],
     });
+    void this.fb.saveQuizAttempt({
+      score: attempt.percentage,
+      totalQuestions: Math.max(1, Math.round(attempt.maxScore)),
+      correctCount: Math.max(0, Math.round(attempt.totalScore)),
+      topic: attempt.topic,
+    });
+    void this.fb.updatePresence(this.readinessScore());
   }
 
   savePressureSession(session: PressureSession): void {
@@ -355,6 +366,14 @@ export class LocalDbService {
       ...this.state(),
       pressureSessions: [session, ...this.state().pressureSessions],
     });
+    const avg = (session.accuracy + session.depth + session.clarity) / 3;
+    void this.fb.savePressureSession({
+      questionId: session.questionId,
+      topic: session.topic,
+      transcript: session.answer,
+      overallScore: Number(avg.toFixed(2)),
+    });
+    void this.fb.updatePresence(this.readinessScore());
   }
 
   resetDb(): void {
